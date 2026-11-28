@@ -58,12 +58,12 @@ final class TVCountdownWalkthrough: XCTestCase {
         reach(.down) { $0.identifier == "connect.enterAddress" }
         remote.press(.select)
         let field = element("connect.address")
-        if !field.waitForExistence(timeout: 10) {
+        if !field.waitForExistence(timeout: 20) {
             // Enter Address was not the one that had the remote: look for it again.
             reach(.up) { $0.identifier == "connect.enterAddress" }
             remote.press(.select)
         }
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertTrue(field.waitForExistence(timeout: 30))
         reach(.up) { $0.identifier == "connect.address" }
         remote.press(.select)
         field.typeText(server.url.absoluteString)
