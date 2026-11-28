@@ -519,13 +519,14 @@ struct MusicFavouritesView: View {
 /// Play and Shuffle, side by side, as every collection starts.
 struct PlayButtons: View {
     var playTitle = "Play"
+    var playSymbol = AppSymbol.play
     let play: () -> Void
     var shuffle: (() -> Void)?
 
     var body: some View {
         HStack(spacing: AppTheme.Space.m) {
             Button(action: play) {
-                Label(playTitle, systemImage: AppSymbol.play)
+                Label(playTitle, systemImage: playSymbol)
             }
             .buttonStyle(ProminentButtonStyle())
             .accessibilityIdentifier("music.play")

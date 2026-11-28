@@ -57,12 +57,14 @@ struct KidsStoriesPage: View {
                                 .padding(.horizontal, KidsTheme.margin)
                             grid(room: room) { width in
                                 ForEach(albums) { album in
+                                    let player = app.music.player
                                     Button {
-                                        app.listen(to: album)
+                                        app.togglePlayback(of: album)
                                     } label: {
                                         KidsCoverTile(
                                             title: album.title, coverID: album.coverId, width: width, fraction: nil,
-                                            symbol: AppSymbol.albums, playsAtOnce: true)
+                                            symbol: AppSymbol.albums, playsAtOnce: true,
+                                            isPlaying: player.isPlaying && player.isCurrent(album: album.id))
                                     }
                                     .buttonStyle(.kidsPlayer)
                                     .accessibilityAddTraits(.startsMediaSession)
@@ -168,6 +170,8 @@ struct KidsCoverTile: View {
     let fraction: Double?
     var symbol = AppSymbol.audiobooks
     var playsAtOnce = false
+    /// The sound of it plays now.
+    var isPlaying = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Space.s) {
@@ -180,7 +184,7 @@ struct KidsCoverTile: View {
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if playsAtOnce {
-                        KidsPlayCircle(size: max(40, width * 0.24))
+                        KidsPlayCircle(size: max(40, width * 0.24), isPlaying: isPlaying)
                             .padding(AppTheme.Space.s)
                     }
                 }
@@ -337,11 +341,16 @@ struct KidsStoryView: View {
                 .arrives(1)
             }
             HStack(spacing: AppTheme.Space.l) {
-                KidsPlayButton(title: place.label) {
+                let isThis = app.music.player.isCurrent(book: book)
+                let playing = isThis && app.music.player.isPlaying
+                KidsPlayButton(
+                    title: playing ? "Pause" : (isThis ? "Resume" : place.label),
+                    symbol: playing ? "pause.fill" : AppSymbol.play
+                ) {
                     speaker.stop()
-                    app.listen(to: book)
+                    app.togglePlayback(of: book)
                 }
-                .accessibilityLabel("\(place.label) \(book.title)")
+                .accessibilityLabel(playing ? "Pause \(book.title)" : "\(isThis ? "Resume" : place.label) \(book.title)")
                 .accessibilityIdentifier("kids.story.play")
                 KidsRoundButton(symbol: AppSymbol.sayIt, label: "Say it", size: 68, isSpeaking: speaker.isSpeaking) {
                     speaker.say(book.title)
@@ -394,7 +403,7 @@ struct KidsNowPlayingBar: View {
             let title = player.book?.title ?? track.title
             HStack(spacing: AppTheme.Space.m) {
                 Button {
-                    player.showsNowPlaying = true
+                    app.openPlayer()
                 } label: {
                     HStack(spacing: AppTheme.Space.m) {
                         MusicCover(coverID: player.currentCoverID, size: 54, radius: 12)

@@ -144,7 +144,10 @@ struct MusicTrackRow: View {
         let music = app.music
         let isCurrent = music.player.currentTrack?.id == track.id
         HStack(spacing: AppTheme.Space.m) {
-            Button(action: action) {
+            Button {
+                // The song that plays pauses and resumes; any other starts.
+                if isCurrent { music.player.togglePlay() } else { action() }
+            } label: {
                 HStack(spacing: AppTheme.Space.m) {
                     Group {
                         if let number {
@@ -413,7 +416,7 @@ struct MiniPlayer: View {
         if let track = player.currentTrack {
             HStack(spacing: AppTheme.Space.m) {
                 Button {
-                    player.showsNowPlaying = true
+                    app.openPlayer()
                 } label: {
                     HStack(spacing: AppTheme.Space.m) {
                         MusicCover(coverID: player.currentCoverID, size: 42, radius: 8)
