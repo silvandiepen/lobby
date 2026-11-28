@@ -101,7 +101,9 @@ private struct KidsDestination: View {
 
     var body: some View {
         Group {
-            if let story = route.storyID {
+            if let listing = route.listing {
+                KidsListingView(listing: listing)
+            } else if let story = route.storyID {
                 KidsStoryView(storyID: story)
             } else if let category = route.categoryID {
                 KidsCategoryView(categoryID: category)

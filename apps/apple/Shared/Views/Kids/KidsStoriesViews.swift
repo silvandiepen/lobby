@@ -33,6 +33,13 @@ struct KidsStoriesPage: View {
                     if !begun.isEmpty {
                         KidsKeepListeningRow(books: begun, room: room, isWide: isWide)
                     }
+                    // What was added lately, to hear first: only sound here.
+                    let new = app.kidsEntries(of: .new).filter { if case .title = $0.kind { false } else { true } }
+                    if new.count >= 2 {
+                        KidsTileRow(
+                            title: "New", entries: Array(new.prefix(KidsOverview.rowLength)),
+                            width: isWide ? 210 : 172, showsSeeAll: false)
+                    }
                     if !books.isEmpty {
                         VStack(alignment: .leading, spacing: AppTheme.Space.m) {
                             KidsRowTitle(title: "Stories")
