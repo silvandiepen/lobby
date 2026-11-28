@@ -146,6 +146,9 @@ final class RemoteModel {
 
     func speaker(_ id: String) -> ShownSpeaker? { speakers.first { $0.id == id } }
 
+    /// The server's time now by the live channel's clock; nil while it is not known.
+    var serverNowMs: Int64? { clock.serverNow(steadyMs: SteadyClock.nowMs()) }
+
     /// Where a speaker is in its track now, by the server's clock.
     func positionMs(of state: SpeakerPlayState) -> Int {
         state.positionMs(at: clock.serverNow(steadyMs: SteadyClock.nowMs()) ?? state.at)

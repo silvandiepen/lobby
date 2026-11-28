@@ -166,6 +166,14 @@ struct ProfilePickerView: View {
                             }
                         }
                     }
+                    Menu("Turn Off with Countdown…", systemImage: "timer") {
+                        ForEach(KidsTurnOffText.minuteChoices, id: \.self) { minutes in
+                            Button(minutes == 1 ? "In 1 minute" : "In \(minutes) minutes") {
+                                Task { await app.kidModeModel(for: profile).turnOff(inMinutes: minutes) }
+                            }
+                        }
+                        Button("Other…") { settingMode = profile }
+                    }
                     Button("Kid Settings…", systemImage: "slider.horizontal.3") { settingMode = profile }
                 }
             }

@@ -25,6 +25,9 @@ struct MacPlayerScreen: View {
                 .padding(.top, 72)
                 .frame(maxHeight: .infinity, alignment: .top)
             PlayerStatusView(model: model) { close() }
+            KidsPlayerCountdown(model: model)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.top, 40)
             UpNextOverlay(model: model) { close() }
             RemoteToastView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)

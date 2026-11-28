@@ -77,6 +77,15 @@ struct KidsCountdown: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        // "Turn off with countdown" is the big one; the small line is for the schedule's switch.
+        if app.kidsControl.now?.countdown != nil {
+            KidsTurnOffBanner()
+        } else {
+            scheduled
+        }
+    }
+
+    private var scheduled: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
             if let left = app.kidsControl.countdown(at: context.date) {
                 Text(KidsCountdownText.text(left: left, next: app.kidsControl.now?.next))

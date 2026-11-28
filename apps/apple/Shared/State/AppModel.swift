@@ -268,6 +268,9 @@ final class AppModel {
         }
     }()
 
+    /// The server's clock for "Turn off with countdown" and what happens at zero (D-077).
+    @ObservationIgnored let kidsTurnOff = KidsTurnOffTimer()
+
     var playbackContext: PlaybackContext {
         PlaybackContext(
             capabilities: environment.capabilities,
@@ -829,6 +832,7 @@ final class AppModel {
         }
         do {
             let me = try await client.kidsMe(profileID: isBoundToKids ? nil : activeProfile?.id)
+            kidsTurnOff.note(serverTime: me.serverTime)
             kidsControl.update(me, deviceID: device.id)
         } catch let error as LobbyError {
             // A server from before plans: as it always was.
@@ -846,6 +850,7 @@ final class AppModel {
             if !isKidsMode { return kidsGlances[profileID] = now }
             guard isKidsMode, profileID == (device?.kidsProfileId ?? activeProfile?.id) else { return }
             let before = kidsControl.screen
+            if let servedAt = now.servedAt { kidsTurnOff.note(serverTime: servedAt) }
             kidsControl.heard(now)
             await kidsModeChanged()
             if kidsControl.heard(lock: lock) {
@@ -895,6 +900,7 @@ final class AppModel {
             if listens, let client { await music.refresh(using: client) }
         }
         places.watch(kidsControl.places, for: self)
+        kidsTurnOff.follow(self)
         if let client {
             await kidsControl.askIfNeeded(using: client, profileID: isBoundToKids ? nil : activeProfile?.id)
         }

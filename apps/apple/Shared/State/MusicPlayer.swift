@@ -317,6 +317,23 @@ final class MusicPlayer {
         refreshPreload()
     }
 
+    /// A countdown is running out (D-077): the sound goes quiet over `seconds`. The music keeps its
+    /// place; the volume is put back by `restoreVolume()` or by what plays next.
+    func fadeOut(over seconds: Double) async {
+        guard isPlaying else { return }
+        let start = player.volume
+        let steps = 10
+        for step in 1...steps {
+            player.volume = start * Float(steps - step) / Float(steps)
+            do { try await Task.sleep(for: .seconds(seconds / Double(steps))) } catch { break }
+        }
+    }
+
+    /// The sound as the track has it, after a fade that was taken back or has ended.
+    func restoreVolume() {
+        player.volume = currentTrack.map { volume(for: $0) } ?? 1
+    }
+
     /// Ends it all: the mini player goes.
     func stop() {
         finishListen(reachedEnd: false)

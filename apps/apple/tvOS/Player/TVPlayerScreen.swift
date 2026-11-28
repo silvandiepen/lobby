@@ -47,6 +47,9 @@ struct TVPlayerScreen: View {
                     // Words only: the remote stays with the player.
                     .allowsHitTesting(false)
             }
+            KidsPlayerCountdown(model: model)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.top, AppTheme.Space.xl)
             RemoteToastView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
