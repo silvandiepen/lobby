@@ -1364,6 +1364,11 @@ export class RemoteHub {
     return { id: request.id, expiresAt };
   }
 
+  /** Whether a play waits for this TV. */
+  hasHeldPlay(deviceId: string): boolean {
+    return this.heldPlays.has(deviceId);
+  }
+
   /** The sender takes its play back. False when none of its waits for that TV any more. */
   cancelHeldPlay(senderId: string, tvId: string, id: string): boolean {
     const play = this.heldPlays.get(tvId);

@@ -31,6 +31,37 @@ import Testing
         #expect(KidsIconRule.wanted(isKidsMode: false, isOn: false) == .primary)
     }
 
+    @Test func anAppleTVNeverWantsTheKidsIcon() {
+        for kids in [true, false] {
+            for on in [true, false] {
+                #expect(KidsIconRule.wanted(isKidsMode: kids, isOn: on, isTV: true) == .primary)
+            }
+        }
+        #expect(KidsIconRule.wanted(isKidsMode: true, isOn: true, isTV: false) == .kids)
+    }
+
+    @Test func aKidsViewerPlayingOnTheTVLeavesItsIconAlone() async {
+        // The sequence of LOBBY-123: a child's film started from a phone makes the TV kids mode.
+        let surface = FakeSurface()
+        let switcher = KidsIconSwitcher(surface: surface, settle: .zero, isTV: true)
+        switcher.update(state(kids: false))
+        switcher.update(state(kids: true))
+        #expect(switcher.pending == nil)
+        switcher.update(state(kids: true, playing: true))
+        switcher.update(state(kids: true))
+        #expect(switcher.pending == nil)
+        #expect(surface.shown.isEmpty)
+    }
+
+    @Test func anAppleTVThatShowsTheKidsIconFromAnOlderVersionGetsItsOwnBack() async {
+        let surface = FakeSurface()
+        surface.current = .kids
+        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(10), isTV: true)
+        switcher.update(state(kids: true))
+        await switcher.pending?.value
+        #expect(surface.shown == [.primary])
+    }
+
     @Test func namesTheAlternateIconAndReadsItBack() {
         #expect(KidsIconRule.name(of: .primary) == nil)
         #expect(KidsIconRule.name(of: .kids) == KidsIconRule.alternateName)
