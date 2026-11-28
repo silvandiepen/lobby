@@ -247,6 +247,28 @@ On iPhone, iPad and Mac, the viewer's page → **When and What** (`KidsPlanPage.
 On Settings → Viewers and → Kids (and Devices and Viewers in the sidebar) each kids viewer has a glance under its name: "Now: Nothing until 15:00"
 (`GET /v1/kids/now`, the strictest of the child's own devices).
 
+### Setting a mode quickly
+
+A grown-up who manages the household (or the server), with a grown-up in front of the device, can set
+a kid's mode without going through Settings. It is the same override as **When and what > Now**
+(`PUT /v1/profiles/{id}/kids/override`), not a second path.
+
+- **Home**: "Kids right now", one card per child with the mode in words ("Only listening · until
+  14:00", "Resting", "Everything", "Asking…"). A tap opens the quick sheet: four modes (one tap applies
+  at once), a length (30 min, 1 hour, 2 hours, until the next switch, which is the default, or until
+  a time) and "Back to the schedule" while an override runs. A grown-up's device is not told of a
+  child's mode over the live channel, so the row asks again every 20 seconds and at once when a
+  question comes in or a mode is set.
+- **Settings > Household > Kids**: the same sheet by swiping a child's row, or "Set Mode…" in its
+  context menu and at the top of the child's page.
+- **Viewer picker and viewer menu**: a long press on a kid's avatar offers the four modes and "Kid
+  Settings…" (Music, Lock to Lobby, and "More…" to the child's page). A tap still switches viewer.
+  Not on the Apple TV.
+- **Siri and Shortcuts**: "Set Kid Mode" with a kid, a mode and an optional length. Phrases: "Set
+  Tig to only listening in Lobby", "Set Tig to everything in Lobby", "Set Tig to ask first in Lobby",
+  "Set Tig to nothing in Lobby". The kids are those of the active server's household, and only an
+  admin device offers any.
+
 ### Ask to open, Ask per title, and answers
 
 - **Ask to open:** when the screens are asking, the app sends the question by itself

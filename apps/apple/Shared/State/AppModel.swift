@@ -842,6 +842,8 @@ final class AppModel {
     func kidsHeard(_ event: LiveEvent) async {
         switch event {
         case .kidsMode(let profileID, let now, let lock):
+            // A grown-up's device that is told of a child's mode keeps it for the row of kids.
+            if !isKidsMode { return kidsGlances[profileID] = now }
             guard isKidsMode, profileID == (device?.kidsProfileId ?? activeProfile?.id) else { return }
             let before = kidsControl.screen
             kidsControl.heard(now)
@@ -854,6 +856,8 @@ final class AppModel {
             // Films come back: fetch what there is.
             if !before.showsFilms, kidsControl.screen.showsFilms { await refresh() }
         case .kidsRequest(let request):
+            // A question waiting shows on the child's card ("Asking…").
+            if !isKidsMode, isManager { await refreshKidsGlances() }
             kidsControl.heard(request, closed: false)
             if isKidsMode { await kidsModeChanged() }
             #if os(iOS) || os(macOS)
@@ -861,6 +865,7 @@ final class AppModel {
             #endif
         case .kidsRequestClosed(let request):
             kidsControl.heard(request, closed: true)
+            if !isKidsMode, isManager { await refreshKidsGlances() }
             #if os(iOS) || os(macOS)
             PushCenter.shared.forget(request.id)
             #endif
@@ -988,6 +993,9 @@ final class AppModel {
 
     /// What each kids viewer may do now, for the viewer list. By viewer id.
     private(set) var kidsGlances: [String: KidsNow] = [:]
+
+    /// A child's mode as a grown-up just set it, or heard it.
+    func heardKidsGlance(_ now: KidsNow, profileID: String) { kidsGlances[profileID] = now }
 
     func refreshKidsGlances() async {
         guard let client = liveClient, !isKidsMode else { return }

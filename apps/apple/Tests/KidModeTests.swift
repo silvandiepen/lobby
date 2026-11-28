@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: MPL-2.0
+import Foundation
+import LobbyKit
+import Testing
+
+@testable import Lobby
+
+/// The quick sheet for a kid's mode, and what Siri resolves to.
+@MainActor
+@Suite struct KidModeTests {
+    private static func now(_ mode: KidsMode, reason: KidsReason = .schedule, waiting: Bool = false, until: Int64? = nil) -> KidsNow {
+        KidsNow(
+            at: KidsModeAt(mode: mode, reason: reason, browse: mode == .everything, video: mode == .everything ? .all : .none, listening: mode != .nothing, waiting: waiting),
+            until: until)
+    }
+
+    private static func view(_ now: KidsNow, plan: KidsPlan = .none) -> KidsPlanView {
+        KidsPlanView(profileId: "tig", plan: plan, planned: true, timeZone: "Europe/Amsterdam", now: now)
+    }
+
+    /// A port that records what the model asks and answers like the server.
+    @MainActor private final class Server {
+        var overrides: [(KidsMode, KidsLength?)] = []
+        var ended = 0
+        var plans: [KidsPlan] = []
+        var plan = KidsPlan.none
+
+        var port: KidModePort {
+            KidModePort(
+                plan: { KidModeTests.view(KidModeTests.now(.everything), plan: self.plan) },
+                override: { mode, length in
+                    self.overrides.append((mode, length))
+                    return KidModeTests.view(KidModeTests.now(mode, reason: .override))
+                },
+                endOverride: {
+                    self.ended += 1
+                    return KidModeTests.view(KidModeTests.now(.everything))
+                },
+                setPlan: { plan in
+                    self.plans.append(plan)
+                    self.plan = plan
+                    return KidModeTests.view(KidModeTests.now(.everything), plan: plan)
+                })
+        }
+    }
+
+    private func model(_ server: Server, allowed: Bool = true, now: KidsNow? = nil, clock: Date = Date(timeIntervalSince1970: 1_800_000_000)) -> KidModeModel {
+        KidModeModel(profileID: "tig", name: "Tig", now: now, isAllowed: allowed, port: server.port, clock: { clock })
+    }
+
+    // MARK: Length
+
+    @Test func theDefaultLengthIsUntilTheNextSwitch() async {
+        let server = Server()
+        let model = model(server)
+        #expect(model.length == .nextSwitch)
+        await model.set(.listening)
+        #expect(server.overrides.count == 1)
+        #expect(server.overrides[0].0 == .listening)
+        #expect(server.overrides[0].1 == .nextSwitch)
+    }
+
+    @Test func aChosenLengthIsSentAsChosen() async {
+        let server = Server()
+        let model = model(server)
+        for (choice, expected) in [(KidModeLength.halfHour, KidsLength.minutes(30)), (.hour, .minutes(60)), (.twoHours, .minutes(120))] {
+            model.length = choice
+            await model.set(.nothing)
+            #expect(server.overrides.last?.1 == expected)
+        }
+    }
+
+    @Test func aTimeThatHasPassedMeansThatTimeTomorrow() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let noon = calendar.date(from: DateComponents(year: 2027, month: 1, day: 15, hour: 12))!
+        let earlier = noon.addingTimeInterval(-3 * 3600)
+        let later = noon.addingTimeInterval(2 * 3600)
+        let tomorrow = KidModeModel.next(time: earlier, after: noon, calendar: calendar)
+        #expect(tomorrow > noon && tomorrow.timeIntervalSince(noon) == 21 * 3600)
+        #expect(KidModeModel.next(time: later, after: noon, calendar: calendar).timeIntervalSince(noon) == 2 * 3600)
+    }
+
+    @Test func untilATimeSendsADate() async {
+        let server = Server()
+        let model = model(server)
+        model.length = .untilTime
+        await model.set(.everything)
+        guard case .until(let date)? = server.overrides.last?.1 else {
+            Issue.record("Expected a time, got \(String(describing: server.overrides.last?.1))")
+            return
+        }
+        #expect(date > Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    // MARK: Back to the schedule
+
+    @Test func backToTheScheduleEndsTheOverrideOnly() async {
+        let server = Server()
+        let model = model(server, now: Self.now(.nothing, reason: .override))
+        #expect(model.hasOverride)
+        await model.backToSchedule()
+        #expect(server.ended == 1)
+        #expect(server.overrides.isEmpty)
+        #expect(!model.hasOverride)
+        #expect(model.status == "Everything")
+    }
+
+    @Test func settingAModeMakesItAnOverride() async {
+        let server = Server()
+        let model = model(server, now: Self.now(.everything))
+        #expect(!model.hasOverride)
+        await model.set(.nothing)
+        #expect(model.hasOverride)
+        #expect(model.now?.at.mode == .nothing)
+        #expect(model.problem == nil)
+    }
+
+    // MARK: Permission
+
+    @Test func onlyAGrownUpWhoManagesMaySet() {
+        #expect(KidModeAccess.allows(isManager: true, isKidsMode: false))
+        #expect(!KidModeAccess.allows(isManager: false, isKidsMode: false))
+        #expect(!KidModeAccess.allows(isManager: true, isKidsMode: true))
+    }
+
+    @Test func aModelWithoutPermissionSendsNothing() async {
+        let server = Server()
+        let model = model(server, allowed: false)
+        #expect(!model.canSet)
+        await model.set(.everything)
+        await model.backToSchedule()
+        await model.setMusic(false)
+        #expect(server.overrides.isEmpty && server.ended == 0 && server.plans.isEmpty)
+        #expect(model.problem != nil)
+    }
+
+    @Test func aFailureIsShownAndKeepsWhatHeld() async {
+        let port = KidModePort(
+            plan: { throw LobbyError.unreachable(.notConnectedToInternet) },
+            override: { _, _ in throw LobbyError.unreachable(.notConnectedToInternet) },
+            endOverride: { throw LobbyError.unreachable(.notConnectedToInternet) },
+            setPlan: { _ in throw LobbyError.unreachable(.notConnectedToInternet) })
+        let model = KidModeModel(profileID: "tig", name: "Tig", now: Self.now(.everything), isAllowed: true, port: port)
+        await model.set(.nothing)
+        #expect(model.problem != nil)
+        #expect(model.now?.at.mode == .everything)
+        #expect(model.lastSet == nil)
+    }
+
+    // MARK: Basics
+
+    @Test func theBasicsChangeThePlanAndNothingElse() async {
+        let server = Server()
+        server.plan = KidsPlan(defaultMode: .everything, music: true, lockToLobby: false)
+        let model = model(server)
+        await model.loadPlan()
+        await model.setMusic(false)
+        await model.setLock(true)
+        #expect(server.plans.count == 2)
+        #expect(server.plans.last?.music == false)
+        #expect(server.plans.last?.lockToLobby == true)
+        #expect(server.plans.last?.defaultMode == .everything)
+    }
+
+    // MARK: Words
+
+    @Test func saysTheModeInWords() {
+        let end = Int64(Date(timeIntervalSince1970: 1_800_000_000).timeIntervalSince1970 * 1000)
+        let time = Date(millisecondsSince1970: end).formatted(date: .omitted, time: .shortened)
+        #expect(KidModeText.status(Self.now(.listening, until: end)) == "Only listening · until \(time)")
+        #expect(KidModeText.status(Self.now(.nothing)) == "Resting")
+        #expect(KidModeText.status(Self.now(.everything)) == "Everything")
+        #expect(KidModeText.status(Self.now(.ask, waiting: true)) == "Asking…")
+        #expect(KidModeText.status(Self.now(.ask)) == "Ask first")
+    }
+
+    // MARK: Siri
+
+    private static let profiles = [
+        Profile(id: "tig-id", name: "Tig", color: "green", kids: KidsSettings()),
+        Profile(id: "yeva-id", name: "Yeva", color: "pink", kids: KidsSettings()),
+        Profile(id: "sil-id", name: "Sil", color: "blue"),
+    ]
+
+    @Test func siriOffersOnlyKidsToAnAdmin() {
+        #expect(KidModeAccess.kids(in: Self.profiles, isManager: true, isKidsMode: false).map(\.name) == ["Tig", "Yeva"])
+        #expect(KidModeAccess.kids(in: Self.profiles, isManager: false, isKidsMode: false).isEmpty)
+        #expect(KidModeAccess.kids(in: Self.profiles, isManager: true, isKidsMode: true).isEmpty)
+    }
+
+    @Test func siriFindsAKidByIDOrName() throws {
+        let byID = try KidModeIntentResolver.resolve("yeva-id", in: Self.profiles, isManager: true, isKidsMode: false)
+        #expect(byID.name == "Yeva")
+        let byName = try KidModeIntentResolver.resolve("tig", in: Self.profiles, isManager: true, isKidsMode: false)
+        #expect(byName.id == "tig-id")
+    }
+
+    @Test func siriRefusesWhatItShouldNot() {
+        #expect(throws: KidModeIntentError.noSuchKid) {
+            try KidModeIntentResolver.resolve("Sil", in: Self.profiles, isManager: true, isKidsMode: false)
+        }
+        #expect(throws: KidModeIntentError.noSuchKid) {
+            try KidModeIntentResolver.resolve("Nobody", in: Self.profiles, isManager: true, isKidsMode: false)
+        }
+        #expect(throws: KidModeIntentError.notAnAdmin) {
+            try KidModeIntentResolver.resolve("Tig", in: Self.profiles, isManager: false, isKidsMode: false)
+        }
+    }
+
+    @Test func theIntentsChoicesAreTheKidsModes() {
+        #expect(KidModeChoice.onlyListening.mode == .listening)
+        #expect(KidModeChoice.askFirst.mode == .ask)
+        #expect(KidModeLengthChoice.oneHour.length == .hour)
+        #expect(KidModeLengthChoice.untilNextSwitch.length == .nextSwitch)
+    }
+}
