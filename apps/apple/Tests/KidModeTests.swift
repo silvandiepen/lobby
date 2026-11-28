@@ -93,6 +93,58 @@ import Testing
         #expect(date > Date(timeIntervalSince1970: 1_800_000_000))
     }
 
+    // MARK: No next switch
+
+    @Test func withoutANextSwitchTheDefaultIsTonight() async {
+        let server = Server()
+        // A plan that never switches: the glance has no end, and no override runs.
+        let model = model(server, now: Self.now(.everything, until: nil))
+        #expect(!model.hasNextSwitch)
+        #expect(model.length == .tonight)
+        #expect(!model.lengthChoices.contains(.nextSwitch))
+        await model.set(.listening)
+        #expect(model.problem == nil)
+        guard case .until(let end)? = server.overrides.last?.1 else {
+            Issue.record("Expected until tonight, got \(String(describing: server.overrides.last?.1))")
+            return
+        }
+        #expect(end > Date(timeIntervalSince1970: 1_800_000_000) && end.timeIntervalSince1970 - 1_800_000_000 <= 86_400)
+    }
+
+    @Test func aNextSwitchKeepsTheDefault() {
+        let model = model(Server(), now: Self.now(.everything, until: 1_800_003_600_000))
+        #expect(model.hasNextSwitch && model.length == .nextSwitch)
+        #expect(model.lengthChoices.contains(.nextSwitch) && model.lengthChoices.contains(.tonight))
+    }
+
+    @Test func aRefusedNextSwitchFallsBackToTonightWithoutAnError() async {
+        // Under an override the glance cannot tell; the server answers 409 no_switch.
+        let calls = Calls()
+        let port = KidModePort(
+            plan: { Self.view(Self.now(.everything)) },
+            override: { mode, length in
+                calls.lengths.append(length)
+                if length == .nextSwitch { throw LobbyError.conflict(message: "The plan does not switch within a week.", progress: nil) }
+                return Self.view(Self.now(mode, reason: .override))
+            },
+            endOverride: { Self.view(Self.now(.everything)) },
+            setPlan: { Self.view(Self.now(.everything), plan: $0) })
+        let model = KidModeModel(
+            profileID: "tig", name: "Tig", now: Self.now(.nothing, reason: .override, until: 1_800_003_600_000), isAllowed: true, port: port,
+            clock: { Date(timeIntervalSince1970: 1_800_000_000) })
+        #expect(model.length == .nextSwitch)
+        await model.set(.everything)
+        #expect(model.problem == nil)
+        #expect(calls.lengths.count == 2)
+        guard case .until? = calls.lengths.last ?? nil else {
+            Issue.record("Expected a time, got \(String(describing: calls.lengths.last))")
+            return
+        }
+        #expect(!model.hasNextSwitch && model.length == .tonight)
+    }
+
+    @MainActor private final class Calls { var lengths: [KidsLength?] = [] }
+
     // MARK: Back to the schedule
 
     @Test func backToTheScheduleEndsTheOverrideOnly() async {
@@ -169,6 +221,8 @@ import Testing
         let end = Int64(Date(timeIntervalSince1970: 1_800_000_000).timeIntervalSince1970 * 1000)
         let time = Date(millisecondsSince1970: end).formatted(date: .omitted, time: .shortened)
         #expect(KidModeText.status(Self.now(.listening, until: end)) == "Only listening · until \(time)")
+        let midnight = Calendar.current.nextDate(after: Date(), matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime)!
+        #expect(KidModeText.status(Self.now(.nothing, until: Int64(midnight.timeIntervalSince1970 * 1000))) == "Resting · until midnight")
         #expect(KidModeText.status(Self.now(.nothing)) == "Resting")
         #expect(KidModeText.status(Self.now(.everything)) == "Everything")
         #expect(KidModeText.status(Self.now(.ask, waiting: true)) == "Asking…")

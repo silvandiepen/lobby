@@ -1145,6 +1145,68 @@ describe("the live channel and Play On", () => {
     expect(again.filter((one) => one.event === "kidsMode").at(-1)?.data["lock"]).toBe(false);
   });
 
+  it("tells the admins of a child's mode, in a few words and to no one else", async () => {
+    const mac = listen(admin.id, "mac-1");
+    const phone = listen(viewer.id, "phone-1");
+    const kidsTablet = listen(tablet.id, "tablet-1");
+    await settle();
+    const glances = (events: typeof mac) => events.filter((one) => one.event === "kidsGlance");
+    // At the start: how the child is now.
+    expect(glances(mac).at(-1)?.data).toMatchObject({
+      profileId: kid,
+      mode: "everything",
+      until: null,
+      reason: "default",
+      waiting: false,
+    });
+    // An override set from another device: the admin hears it, with when it ends.
+    const set = await call(admin.token, "PUT", `/v1/profiles/${kid}/kids/override`, {
+      mode: "nothing",
+      minutes: 30,
+    });
+    expect(set.status).toBe(200);
+    await settle();
+    expect(glances(mac).at(-1)?.data).toMatchObject({
+      profileId: kid,
+      mode: "nothing",
+      until: clock.now + 30 * MINUTE,
+      reason: "override",
+      waiting: false,
+    });
+    // And when it ends.
+    await call(admin.token, "DELETE", `/v1/profiles/${kid}/kids/override`);
+    await settle();
+    expect(glances(mac).at(-1)?.data).toMatchObject({ mode: "everything", reason: "default" });
+    // Only these few words, not the whole state of the child.
+    expect(Object.keys(glances(mac).at(-1)?.data ?? {}).sort()).toEqual([
+      "mode",
+      "profileId",
+      "reason",
+      "serverTime",
+      "until",
+      "waiting",
+    ]);
+    // A viewer's device is not a grown-up's; the child's own device hears its mode, not this.
+    expect(glances(phone)).toEqual([]);
+    expect(glances(kidsTablet)).toEqual([]);
+    expect(kidsTablet.some((one) => one.event === "kidsMode")).toBe(true);
+  });
+
+  it("tells the admins at a switch of the schedule", async () => {
+    clock.now = Date.parse("2026-11-24T18:25:00Z"); // 19:25
+    await setPlan({ blocks: [bedtime] });
+    const mac = listen(admin.id, "mac-1");
+    await settle();
+    clock.now += 5 * MINUTE;
+    control.tick();
+    await settle();
+    expect(mac.filter((one) => one.event === "kidsGlance").at(-1)?.data).toMatchObject({
+      profileId: kid,
+      mode: "listening",
+      reason: "schedule",
+    });
+  });
+
   it("tells the grown-ups of a question at once", async () => {
     await setPlan({ defaultMode: "ask" });
     const events = listen(admin.id, "mac-1");

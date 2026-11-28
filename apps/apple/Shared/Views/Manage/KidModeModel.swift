@@ -28,7 +28,10 @@ enum KidModeText {
             case .nothing, .unknown: "Resting"
             }
         guard let until = now.until else { return mode }
-        return "\(mode) · until \(Date(millisecondsSince1970: until).formatted(date: .omitted, time: .shortened))"
+        let end = Date(millisecondsSince1970: until)
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: end)
+        if parts.hour == 0, parts.minute == 0 { return "\(mode) · until midnight" }
+        return "\(mode) · until \(end.formatted(date: .omitted, time: .shortened))"
     }
 
     /// The mode buttons, in the order of the sheet.
@@ -37,7 +40,7 @@ enum KidModeText {
 
 /// How long a mode set from the quick sheet holds.
 enum KidModeLength: Hashable, Identifiable, CaseIterable {
-    case halfHour, hour, twoHours, nextSwitch, untilTime
+    case halfHour, hour, twoHours, nextSwitch, tonight, untilTime
 
     var id: Self { self }
 
@@ -47,6 +50,7 @@ enum KidModeLength: Hashable, Identifiable, CaseIterable {
         case .hour: "1 hour"
         case .twoHours: "2 hours"
         case .nextSwitch: "Next switch"
+        case .tonight: "Until tonight"
         case .untilTime: "Until…"
         }
     }
@@ -82,7 +86,10 @@ final class KidModeModel {
     private(set) var now: KidsNow?
     /// The child's plan, once loaded, for the basics (music, lock).
     private(set) var plan: KidsPlan?
-    var length: KidModeLength = .nextSwitch
+    /// The length the grown-up picked; none yet means the default (`length`).
+    private var picked: KidModeLength?
+    /// The server said the plan has no next switch (an override hides it from the glance).
+    private var knowsNoNextSwitch = false
     var untilTime: Date
     private(set) var isBusy = false
     var problem: String?
@@ -109,6 +116,28 @@ final class KidModeModel {
     }
 
     var canSet: Bool { isAllowed }
+
+    /// Whether the plan switches again, so that "Next switch" means something. Without an
+    /// override the glance's end is the next switch; with one, the server tells on the first try.
+    var hasNextSwitch: Bool {
+        if knowsNoNextSwitch { return false }
+        guard let now, !hasOverride else { return true }
+        return now.until != nil
+    }
+
+    /// The default is until the next switch; when there is none, until tonight.
+    var length: KidModeLength {
+        get {
+            if let picked, picked != .nextSwitch || hasNextSwitch { return picked }
+            return hasNextSwitch ? .nextSwitch : .tonight
+        }
+        set { picked = newValue }
+    }
+
+    /// The chips of the sheet, in order. "Next switch" only where there is one.
+    var lengthChoices: [KidModeLength] {
+        KidModeLength.allCases.filter { $0 != .nextSwitch || hasNextSwitch }
+    }
     var hasOverride: Bool { now?.at.reason == .override }
     var status: String { KidModeText.status(now) }
 
@@ -119,8 +148,14 @@ final class KidModeModel {
         case .hour: .minutes(60)
         case .twoHours: .minutes(120)
         case .nextSwitch: .nextSwitch
+        case .tonight: .until(Self.endOfDay(clock()))
         case .untilTime: .until(Self.next(time: untilTime, after: clock()))
         }
+    }
+
+    /// Local midnight that ends the day of `date`.
+    static func endOfDay(_ date: Date, calendar: Calendar = .current) -> Date {
+        calendar.nextDate(after: date, matching: DateComponents(hour: 0, minute: 0, second: 0), matchingPolicy: .nextTime) ?? date.addingTimeInterval(3600)
     }
 
     static func next(time: Date, after now: Date, calendar: Calendar = .current) -> Date {
@@ -131,7 +166,15 @@ final class KidModeModel {
     /// One tap: this mode, for the chosen length.
     func set(_ mode: KidsMode) async {
         guard guarded() else { return }
-        await act { try await self.port.override(mode, self.resolvedLength) }
+        await act {
+            do {
+                return try await self.port.override(mode, self.resolvedLength)
+            } catch LobbyError.conflict where self.length == .nextSwitch {
+                // No next switch within a week (409 no_switch): until tonight, not an error.
+                self.knowsNoNextSwitch = true
+                return try await self.port.override(mode, .until(Self.endOfDay(self.clock())))
+            }
+        }
         if problem == nil { lastSet = mode }
     }
 

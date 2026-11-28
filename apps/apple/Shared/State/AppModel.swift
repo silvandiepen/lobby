@@ -855,6 +855,9 @@ final class AppModel {
             }
             // Films come back: fetch what there is.
             if !before.showsFilms, kidsControl.screen.showsFilms { await refresh() }
+        case .kidsGlance:
+            // A child's mode changed, for the Home row: ask for how all of them are now.
+            if !isKidsMode, isManager { await refreshKidsGlances() }
         case .kidsRequest(let request):
             // A question waiting shows on the child's card ("Asking…").
             if !isKidsMode, isManager { await refreshKidsGlances() }

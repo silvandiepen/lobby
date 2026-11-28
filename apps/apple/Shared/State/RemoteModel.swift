@@ -324,7 +324,7 @@ final class RemoteModel {
                 clock.heard(serverTime: time, atMs: now)
                 speakers = all
                 if let open = openSpeaker, !all.contains(where: { $0.id == open }) { openSpeaker = nil }
-            case .kidsMode, .kidsRequest, .kidsRequestClosed:
+            case .kidsMode, .kidsGlance, .kidsRequest, .kidsRequestClosed:
                 Task { [weak app] in await app?.kidsHeard(event) }
             case .unknown:
                 break

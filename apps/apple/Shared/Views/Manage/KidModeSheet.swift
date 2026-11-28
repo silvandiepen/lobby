@@ -135,7 +135,7 @@ struct KidModeSheet: View {
                 .foregroundStyle(.lobbySecondary)
             // Chips wrap to the width instead of scrolling: all five are in sight.
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: AppTheme.Space.s)], alignment: .leading, spacing: AppTheme.Space.s) {
-                ForEach(KidModeLength.allCases) { choice in
+                ForEach(model.lengthChoices) { choice in
                     let isOn = model.length == choice
                     Button { model.length = choice } label: {
                         Text(choice.title)
@@ -156,7 +156,7 @@ struct KidModeSheet: View {
                 DatePicker("Until", selection: $model.untilTime, displayedComponents: .hourAndMinute)
                     .accessibilityIdentifier("kidMode.until")
             }
-            Text(model.length == .nextSwitch ? "Holds until the schedule changes next." : "Applies when you choose a mode.")
+            Text(model.length == .nextSwitch ? "Holds until the schedule changes next." : model.length == .tonight ? "Holds until midnight." : "Applies when you choose a mode.")
                 .font(.footnote)
                 .foregroundStyle(.lobbySecondary)
         }
