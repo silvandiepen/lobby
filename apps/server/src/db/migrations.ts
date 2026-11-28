@@ -1611,4 +1611,19 @@ export const migrations: Migration[] = [
       ) strict;
     `,
   },
+  {
+    version: 33,
+    name: "kids countdown",
+    sql: `
+      -- "Turn off in 5 minutes" (docs/decisions.md, D-077), one per viewer: a switch to Nothing due
+      -- at ends_at that then holds until \`until\`. The override it leaves alone is not touched.
+      create table kids_countdown (
+        profile_id text primary key,
+        ends_at integer not null,
+        until integer not null,
+        set_by text not null,
+        set_at integer not null
+      ) strict;
+    `,
+  },
 ];

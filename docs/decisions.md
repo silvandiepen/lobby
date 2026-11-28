@@ -780,3 +780,19 @@ Context: "The settings panels are really huge long pages with all kinds of thing
 **No Notifications page.** The apps have no notification settings yet; an empty page would only be one more row. The sidebar's Devices and Viewers keeps the household's devices and viewers together, without the links to the server's pages.
 
 Rejected: keeping the server's sections as pages (General still mixed the name, Play On and history); one Server page with sections folded open (still long, and the review bar would cover all of it); a tab bar of Settings on the Mac (twenty-odd pages do not fit tabs).
+
+## D-077 Turn off with a countdown: a scheduled switch to Nothing the child can see
+
+Context: a parent who turns Lobby off for a child gets a fight. "One more minute" is easier to take when the child sees the minute going. Sil asked for "Turn off with countdown": 1, 2, 5, 10, 15 minutes or their own, a big countdown on the child's screen, and at zero Lobby is resting.
+
+**A countdown is its own row, not an override that starts later.** `kids_countdown` holds one per child: when it is due (`ends_at`) and until when Nothing then holds (`until`). It is beside the override, not in it: a running override ("Only listening until 18:00") keeps holding until the countdown is due, and the countdown wins from then on. A mode a grown-up sets meanwhile, or "Back to the schedule", cancels it. No timer fires anything: the plan's resolver reads the row like an override, so what the child may do is right at the moment it is due for every guard, with a restart in between, and offline (the signed copy carries `countdown`). The 5 s clock only tells the devices.
+
+**After zero it lasts as Nothing normally does:** until the next switch of the schedule when that is today, else until tonight, or the length picked in the sheet. "Now" ends the countdown and sets that Nothing at once.
+
+**The child's screen counts by the server's clock.** The device takes the server's time from `me/kids` and from each `kidsMode` event (`serverTime`) and counts on its steady clock, so a wrong device clock changes nothing. At zero the device does not wait for the server: the sound fades over the last two seconds, the film pauses, the resting screen comes; the server says the same a moment later. A film or song keeps playing meanwhile, with the card over it in the last minute (iPhone, iPad, Mac and Apple TV). The ring is calm: no flashing and no sound.
+
+**Siri:** a phrase holds one parameter, so "Turn off Tig with a countdown in Lobby" asks "In how long?" (default 5 minutes); in Shortcuts the length is a field.
+
+Rejected: a timer in the server that sets the override when due (lost on a restart, and an offline device would not know); an override with a start time (it would replace the running one while the child still watches); counting by the device's clock (a child can set it).
+
+Migration 33 is used for the table: other open branches use 32.

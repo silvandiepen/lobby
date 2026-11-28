@@ -22,6 +22,7 @@ import {
   type KidsPlan,
   type Mode,
   type ModeNow,
+  type Countdown,
   type Override,
   type PlaceState,
   type PlanContext,
@@ -33,6 +34,8 @@ export const REQUEST_MS = 10 * 60_000;
 export const REQUESTS_PER_HOUR = 6;
 /** An answer or override at most runs this long. */
 const LONGEST_MS = 24 * 3_600_000;
+/** A countdown runs from ten seconds to two hours. */
+export const COUNTDOWN_SECONDS = { min: 10, max: 2 * 3_600 } as const;
 /** An answer runs this long when nothing else is said. */
 export const DEFAULT_ANSWER_MINUTES = 60;
 /** A signed copy of the plan holds this long without the server. */
@@ -323,6 +326,7 @@ export class KidsControl {
       "kids_lock",
       "kids_plan",
       "kids_override",
+      "kids_countdown",
       "kids_grant",
       "kids_request",
       "kids_screen_time",
@@ -474,6 +478,17 @@ export class KidsControl {
     return row ? { mode: row.mode, until: row.until, setBy: row.set_by, setAt: row.set_at } : null;
   }
 
+  /** A countdown that has not run out, waiting or holding. */
+  countdown(profileId: string): Countdown | null {
+    const row = this.db.get<{ ends_at: number; until: number; set_by: string; set_at: number }>(
+      "select ends_at, until, set_by, set_at from kids_countdown where profile_id = ? and until > ?",
+      [profileId, this.now()],
+    );
+    return row
+      ? { endsAt: row.ends_at, until: row.until, setBy: row.set_by, setAt: row.set_at }
+      : null;
+  }
+
   grants(profileId: string): Grant[] {
     return this.db
       .all<{
@@ -514,6 +529,7 @@ export class KidsControl {
       place: this.placeOf(deviceId, profileId),
       videoSeconds: (day) => this.videoSeconds(profileId, day),
       override: this.override(profileId),
+      countdown: this.countdown(profileId),
       grants: this.grants(profileId),
     };
   }
@@ -546,8 +562,13 @@ export class KidsControl {
 
   // ---- Grown-ups ----
 
-  private length(profileId: string, length: Length | undefined, fallbackMinutes: number): number {
-    const now = this.now();
+  private length(
+    profileId: string,
+    length: Length | undefined,
+    fallbackMinutes: number,
+    from = this.now(),
+  ): number {
+    const now = from;
     let until: number;
     if (!length) {
       // Until the plan's next switch when that is today, else for a while.
@@ -574,6 +595,8 @@ export class KidsControl {
 
   setOverride(profileId: string, mode: Mode, length: Length | undefined, by: string): Override {
     const until = this.length(profileId, length, DEFAULT_ANSWER_MINUTES);
+    // A mode said now wins over a countdown that was running.
+    this.db.run("delete from kids_countdown where profile_id = ?", [profileId]);
     const override = { mode, until, setBy: by, setAt: this.now() };
     this.db.run(
       `insert into kids_override (profile_id, mode, until, set_by, set_at) values (?, ?, ?, ?, ?)
@@ -587,7 +610,65 @@ export class KidsControl {
 
   endOverride(profileId: string): void {
     this.db.run("delete from kids_override where profile_id = ?", [profileId]);
+    this.db.run("delete from kids_countdown where profile_id = ?", [profileId]);
     this.changed(profileId);
+  }
+
+  /**
+   * "Turn off in 5 minutes": Lobby goes to Nothing `seconds` from now, and stays so for `length`
+   * counted from then (as an override says: until the next switch when none is said). What runs
+   * until then is left alone. One countdown per viewer; a new one replaces it.
+   */
+  setCountdown(
+    profileId: string,
+    seconds: number,
+    length: Length | undefined,
+    by: string,
+  ): Countdown {
+    if (
+      !Number.isInteger(seconds) ||
+      seconds < COUNTDOWN_SECONDS.min ||
+      seconds > COUNTDOWN_SECONDS.max
+    ) {
+      throw new ControlError(
+        "invalid_request",
+        "seconds",
+        "That countdown is too short or too long.",
+      );
+    }
+    const setAt = this.now();
+    const endsAt = setAt + seconds * 1000;
+    const until = this.length(profileId, length, DEFAULT_ANSWER_MINUTES, endsAt);
+    const countdown = { endsAt, until, setBy: by, setAt };
+    this.db.run(
+      `insert into kids_countdown (profile_id, ends_at, until, set_by, set_at) values (?, ?, ?, ?, ?)
+       on conflict (profile_id) do update set ends_at = excluded.ends_at, until = excluded.until,
+         set_by = excluded.set_by, set_at = excluded.set_at`,
+      [profileId, endsAt, until, by, setAt],
+    );
+    this.changed(profileId);
+    return countdown;
+  }
+
+  /** Cancels a countdown that has not run out: Lobby stays as it is. */
+  cancelCountdown(profileId: string): void {
+    this.db.run("delete from kids_countdown where profile_id = ?", [profileId]);
+    this.changed(profileId);
+  }
+
+  /** Turns off now, for as long as the countdown said it would last. */
+  countdownNow(profileId: string, by: string): Override {
+    const running = this.countdown(profileId);
+    if (!running || running.endsAt <= this.now()) {
+      throw new ControlError("conflict", "no_countdown", "No countdown is running.");
+    }
+    const span = running.until - running.endsAt;
+    return this.setOverride(
+      profileId,
+      "nothing",
+      { minutes: Math.max(1, Math.ceil(span / 60_000)) },
+      by,
+    );
   }
 
   /** Changes what the running answer for the whole app gives, Watch to Listen or back. */
@@ -862,6 +943,7 @@ export class KidsControl {
           ? this.plan(profileId)
           : { ...NO_PLAN, defaultMode: "nothing" },
         override: this.override(profileId),
+        countdown: this.countdown(profileId),
         grants: this.grants(profileId),
         screenTime: { day, seconds: this.videoSeconds(profileId, day) },
         // Offline too: a lock switched on stays on until the device hears otherwise.
@@ -892,6 +974,7 @@ export class KidsControl {
         state.listening,
         state.titles,
         state.until,
+        state.countdown?.endsAt ?? null,
       ]);
       if (this.told.get(id) !== key) {
         this.told.set(id, key);
@@ -901,6 +984,7 @@ export class KidsControl {
     this.db.run("delete from kids_request where created_at < ?", [now - KEEP_MS]);
     this.db.run("delete from kids_grant where until < ?", [now - KEEP_MS]);
     this.db.run("delete from kids_override where until < ?", [now]);
+    this.db.run("delete from kids_countdown where until < ?", [now]);
     this.db.run("delete from kids_screen_time where day < ?", [
       new Date(now - KEEP_MS).toISOString().slice(0, 10),
     ]);

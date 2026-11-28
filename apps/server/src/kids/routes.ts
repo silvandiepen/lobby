@@ -411,6 +411,31 @@ export function registerKidsControlRoutes(app: Hono<AppEnv>, deps: KidsRouteDeps
     return c.json(view(profileId));
   });
 
+  // "Turn off in 5 minutes": a switch to Nothing that is due later, cancelled, or brought forward.
+  app.put("/v1/profiles/:id/kids/countdown", async (c) => {
+    const body = await readBody(c, MAX_SMALL_BODY);
+    const { device, profileId } = decided(c);
+    const seconds = body["seconds"];
+    if (typeof seconds !== "number" || !Number.isInteger(seconds)) {
+      throw new ApiError("invalid_request", `"seconds" must be a whole number of seconds.`);
+    }
+    const given = length(body);
+    attempt(() => control.setCountdown(profileId, seconds, given, device.id));
+    return c.json(view(profileId));
+  });
+
+  app.delete("/v1/profiles/:id/kids/countdown", (c) => {
+    const { profileId } = decided(c);
+    control.cancelCountdown(profileId);
+    return c.json(view(profileId));
+  });
+
+  app.post("/v1/profiles/:id/kids/countdown/now", (c) => {
+    const { device, profileId } = decided(c);
+    attempt(() => control.countdownNow(profileId, device.id));
+    return c.json(view(profileId));
+  });
+
   // Watch to Listen and back, for the answer that runs.
   app.patch("/v1/profiles/:id/kids/answer", async (c) => {
     const body = await readBody(c, MAX_SMALL_BODY);

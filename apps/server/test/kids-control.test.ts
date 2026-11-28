@@ -1179,6 +1179,7 @@ describe("the live channel and Play On", () => {
     expect(glances(mac).at(-1)?.data).toMatchObject({ mode: "everything", reason: "default" });
     // Only these few words, not the whole state of the child.
     expect(Object.keys(glances(mac).at(-1)?.data ?? {}).sort()).toEqual([
+      "countdown",
       "mode",
       "profileId",
       "reason",
@@ -1190,6 +1191,139 @@ describe("the live channel and Play On", () => {
     expect(glances(phone)).toEqual([]);
     expect(glances(kidsTablet)).toEqual([]);
     expect(kidsTablet.some((one) => one.event === "kidsMode")).toBe(true);
+  });
+
+  describe("turn off with a countdown", () => {
+    const countdown = (body: Record<string, unknown>) =>
+      call<{
+        now: {
+          mode: string;
+          until: number | null;
+          countdown: { endsAt: number; until: number; setAt: number } | null;
+        };
+      }>(admin.token, "PUT", `/v1/profiles/${kid}/kids/countdown`, body);
+
+    it("sets one: nothing changes until it is due, then Lobby rests", async () => {
+      const set = await countdown({ seconds: 300, minutes: 30 });
+      expect(set.status).toBe(200);
+      expect(set.body.now.countdown).toEqual({
+        endsAt: clock.now + 5 * MINUTE,
+        until: clock.now + 35 * MINUTE,
+        setAt: clock.now,
+      });
+      expect(set.body.now.mode).toBe("everything");
+      expect((await reach()).library).toBe(200);
+      clock.now += 5 * MINUTE - 1000;
+      expect((await reach()).library).toBe(200);
+      // The guard refuses playback after zero, with no tick and no device told.
+      clock.now += 1000;
+      expect((await reach()).library).toBe(403);
+      const rest = await call<{ now: { mode: string; reason: string; countdown: unknown } }>(
+        admin.token,
+        "GET",
+        `/v1/profiles/${kid}/kids/plan`,
+      );
+      expect(rest.body.now).toMatchObject({ mode: "nothing", reason: "override", countdown: null });
+      // It then holds for the length said, and ends.
+      clock.now += 30 * MINUTE;
+      expect((await reach()).library).toBe(200);
+    });
+
+    it("cancels it", async () => {
+      await countdown({ seconds: 60 });
+      expect((await call(admin.token, "DELETE", `/v1/profiles/${kid}/kids/countdown`)).status).toBe(
+        200,
+      );
+      clock.now += 2 * MINUTE;
+      expect((await reach()).library).toBe(200);
+    });
+
+    it("turns off now, for the length it was said to last", async () => {
+      await countdown({ seconds: 600, minutes: 20 });
+      const now = await call<{ now: { mode: string; until: number; countdown: unknown } }>(
+        admin.token,
+        "POST",
+        `/v1/profiles/${kid}/kids/countdown/now`,
+      );
+      expect(now.status).toBe(200);
+      expect(now.body.now).toMatchObject({
+        mode: "nothing",
+        until: clock.now + 20 * MINUTE,
+        countdown: null,
+      });
+      expect((await reach()).library).toBe(403);
+      expect(
+        (await call(admin.token, "POST", `/v1/profiles/${kid}/kids/countdown/now`)).status,
+      ).toBe(409);
+    });
+
+    it("is due while the device is offline: the signed plan carries it", async () => {
+      await countdown({ seconds: 120, minutes: 10 });
+      const me = await call<{ signed: { payload: string } }>(tablet.token, "GET", "/v1/me/kids");
+      const signed = JSON.parse(Buffer.from(me.body.signed.payload, "base64url").toString()) as {
+        countdown: { endsAt: number; until: number };
+      };
+      expect(signed.countdown).toMatchObject({
+        endsAt: clock.now + 2 * MINUTE,
+        until: clock.now + 12 * MINUTE,
+      });
+      // Nothing ticked in between: the plan's own clock still switches it off.
+      clock.now += 3 * MINUTE;
+      expect(control.state(kid, tablet.id, false)).toMatchObject({
+        mode: "nothing",
+        countdown: null,
+      });
+    });
+
+    it("is told to the child's device and the admins, and when it is due", async () => {
+      const mac = listen(admin.id, "mac-1");
+      const kidsTablet = listen(tablet.id, "tablet-1");
+      await settle();
+      await countdown({ seconds: 60, minutes: 10 });
+      await settle();
+      const due = clock.now + MINUTE;
+      expect(mac.filter((one) => one.event === "kidsGlance").at(-1)?.data["countdown"]).toEqual({
+        endsAt: due,
+        until: due + 10 * MINUTE,
+        setAt: due - MINUTE,
+      });
+      const mode = kidsTablet.filter((one) => one.event === "kidsMode").at(-1);
+      expect(mode?.data["now"]).toMatchObject({ mode: "everything", countdown: { endsAt: due } });
+      expect(typeof mode?.data["serverTime"]).toBe("number");
+      clock.now += MINUTE;
+      control.tick();
+      await settle();
+      expect(
+        kidsTablet.filter((one) => one.event === "kidsMode").at(-1)?.data["now"],
+      ).toMatchObject({
+        mode: "nothing",
+        countdown: null,
+      });
+    });
+
+    it("keeps an override that runs until it is due, and a mode said now wins", async () => {
+      await call(admin.token, "PUT", `/v1/profiles/${kid}/kids/override`, {
+        mode: "listening",
+        minutes: 60,
+      });
+      const set = await countdown({ seconds: 60, minutes: 5 });
+      expect(set.body.now.mode).toBe("listening");
+      await call(admin.token, "PUT", `/v1/profiles/${kid}/kids/override`, {
+        mode: "everything",
+        minutes: 60,
+      });
+      clock.now += 2 * MINUTE;
+      expect((await reach()).library).toBe(200);
+    });
+
+    it("refuses lengths that make no sense, and a child's device", async () => {
+      expect((await countdown({ seconds: 1 })).status).toBe(400);
+      expect((await countdown({ seconds: "soon" })).status).toBe(400);
+      expect(
+        (await call(tablet.token, "PUT", `/v1/profiles/${kid}/kids/countdown`, { seconds: 60 }))
+          .status,
+      ).toBe(404);
+    });
   });
 
   it("tells the admins at a switch of the schedule", async () => {

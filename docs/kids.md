@@ -253,6 +253,8 @@ A grown-up who manages the household (or the server), with a grown-up in front o
 a kid's mode without going through Settings. It is the same override as **When and what > Now**
 (`PUT /v1/profiles/{id}/kids/override`), not a second path.
 
+**Turn off with countdown** (D-077) sits next to Nothing in the sheet and in the viewer picker's long press: 1, 2, 5 (default), 10, 15 minutes or Other. The child's screens show a big "Lobby rests in 4:32" ring at the top, over a film or a story that goes on, and at zero Lobby rests. While it runs, the sheet and the card say "Turning off in 4:32" with Cancel and Now.
+
 - **Home**: "Kids right now", one card per child with the mode in words ("Only listening · until
   14:00", "Resting", "Everything", "Asking…"). A tap opens the quick sheet: four modes (one tap applies
   at once), a length (30 min, 1 hour, 2 hours, until the next switch, which is the default, or until

@@ -913,6 +913,7 @@ export class RemoteHub {
         now.listening,
         now.waiting,
         now.until,
+        now.countdown,
       ]);
       if (one.kidsTold === key) continue;
       one.kidsTold = key;
@@ -941,6 +942,7 @@ export class RemoteHub {
         until: now.until,
         reason: now.reason,
         waiting: now.waiting,
+        countdown: now.countdown,
       };
       const key = JSON.stringify(data);
       for (const one of sessions) {

@@ -130,6 +130,17 @@ export interface Override {
   setAt: number;
 }
 
+/**
+ * "Turn off in 5 minutes": a switch to Nothing that is due at `endsAt` and then holds until
+ * `until`. Until it is due the plan holds as it did; whatever override runs is left alone.
+ */
+export interface Countdown {
+  endsAt: number;
+  until: number;
+  setBy: string;
+  setAt: number;
+}
+
 /** A grown-up's answer to Ask first, while it runs. */
 export interface Grant {
   id: string;
@@ -152,6 +163,8 @@ export interface PlanContext {
   /** Seconds of video watched on a local day ("YYYY-MM-DD"). */
   videoSeconds: (day: string) => number;
   override: Override | null;
+  /** A switch to Nothing that is due, or holds; null: none. */
+  countdown?: Countdown | null;
   grants: readonly Grant[];
 }
 
@@ -182,6 +195,8 @@ export interface ModeNow extends ModeAt {
   /** When this changes by the clock; null: not within a week. */
   until: number | null;
   next: ModeAt | null;
+  /** A countdown that has not run out: when Lobby turns off, and until when it then stays off. */
+  countdown: { endsAt: number; until: number; setAt: number } | null;
   screenTime: { day: string; limitMinutes: number | null; usedSeconds: number } | null;
 }
 
@@ -326,7 +341,10 @@ interface Source {
 
 /** What the plan says at a moment, before any answer: the override, else the strictest source. */
 export function planModeAt(plan: KidsPlan, context: PlanContext, at: number): Source {
-  const { override } = context;
+  const { override, countdown } = context;
+  if (countdown && countdown.endsAt <= at && countdown.until > at) {
+    return { mode: "nothing", reason: "override", detail: null };
+  }
   if (override && override.until > at) {
     return { mode: override.mode, reason: "override", detail: null };
   }
@@ -458,6 +476,10 @@ function candidates(plan: KidsPlan, context: PlanContext, now: number): number[]
     }
   }
   if (context.override) found.add(context.override.until);
+  if (context.countdown) {
+    found.add(context.countdown.endsAt);
+    found.add(context.countdown.until);
+  }
   for (const grant of context.grants) found.add(grant.until);
   return [...found]
     .filter((at) => at > now && at <= now + HORIZON_DAYS * DAY)
@@ -488,6 +510,14 @@ export function resolve(plan: KidsPlan, context: PlanContext, now: number): Mode
     ...current,
     until,
     next,
+    countdown:
+      context.countdown && context.countdown.endsAt > now
+        ? {
+            endsAt: context.countdown.endsAt,
+            until: context.countdown.until,
+            setAt: context.countdown.setAt,
+          }
+        : null,
     screenTime: plan.screenTime
       ? {
           day: today,
@@ -503,7 +533,7 @@ export function resolve(plan: KidsPlan, context: PlanContext, now: number): Mode
  * Null when it does not within a week.
  */
 export function nextSwitch(plan: KidsPlan, context: PlanContext, now: number): number | null {
-  return resolve(plan, { ...context, override: null, grants: [] }, now).until;
+  return resolve(plan, { ...context, override: null, countdown: null, grants: [] }, now).until;
 }
 
 // ---- Reading a plan from a request ----
