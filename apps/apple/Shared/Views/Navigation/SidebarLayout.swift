@@ -66,7 +66,7 @@ struct SidebarLayout: View {
                 }
                 if app.music.isAvailable {
                     Section {
-                        ForEach(MusicSection.allCases, id: \.self) { section in
+                        ForEach(MusicSection.shown(in: app.music.catalogue), id: \.self) { section in
                             row(.music(section), section.title, section.symbol)
                         }
                     } header: {

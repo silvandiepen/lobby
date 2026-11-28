@@ -145,7 +145,7 @@ In Docker, pyatv is not in the image, which has no Python ([release.md](release.
 
 ## Music and audiobooks
 
-**Built (the server's part).** Add the folders to `roots` with the hint `music` or `audiobooks`, for example `{ "path": "/srv/media/Music", "name": "Music", "hint": "music" }`, and restart. `group` and `logo` do not apply to them, and two audio folders may not lie inside each other. Files are only read. Covers come from the files or from `cover`, `folder` or `front` (`.jpg`, `.jpeg`, `.png`) beside them.
+**Built (the server's part).** Add the folders to `roots` with the hint `music` or `audiobooks`, for example `{ "path": "/srv/media/Music", "name": "Music", "hint": "music" }`, and restart. `logo` does not apply to them, and a `group` that is a Kids group (a name with "kid" in it) marks the folder for the children (D-073), read at the start, and two audio folders may not lie inside each other. Files are only read. Covers come from the files or from `cover`, `folder` or `front` (`.jpg`, `.jpeg`, `.png`) beside them.
 
 Compact and converted copies are kept in `cache/music` in the data folder: `"music": { "cacheDir": "…", "maxCacheGb": 5, "minFreeGb": 2 }` are the settings and their defaults. Scaled covers are in `cache/music-covers`. Both can be deleted while the server is stopped and are made again. On a computer with a slow system disk (an SD card, for example), point `music.cacheDir` at a faster one, never inside a library folder; a 4-minute song takes about 8 MB at 256 kbit/s.
 

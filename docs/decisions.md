@@ -780,3 +780,15 @@ Context: "The settings panels are really huge long pages with all kinds of thing
 **No Notifications page.** The apps have no notification settings yet; an empty page would only be one more row. The sidebar's Devices and Viewers keeps the household's devices and viewers together, without the links to the server's pages.
 
 Rejected: keeping the server's sections as pages (General still mixed the name, Play On and history); one Server page with sections folded open (still long, and the review bar would cover all of it); a tab bar of Settings on the Mac (twenty-odd pages do not fit tabs).
+
+## D-073 Music and stories can be for the children
+
+Context: "In the music category we also need a section for kids." The home server has a Music folder (Disney soundtracks) and a Stories folder, and the Add a Folder sheet disabled "For the Children" for music and audiobooks, so neither could be told apart. D-062 let a child hear all music libraries by default; D-025/D-067 let a grown-up choose libraries by hand.
+
+**A music or audiobook folder is for the children when its `group` is a Kids group,** the same word the video folders use (a name with "kid" or "kinder" in it). The server keeps it on the music source (`music_source.kids`), follows the settings (a folder that leaves them is for nobody) and reads it at the start, like the rest of a music folder. The music API says it on every album, song and story (`kids`); an album or story is for the children only when all its songs are. Changing the mark sends them to the apps again.
+
+**What a child hears.** `musicSourceIds` explicit: exactly those libraries, as before. `musicSourceIds` null: **only the folders marked for the children when the household has any**, and everything when it has none, so a household that never marks a folder keeps today's behaviour and nothing disappears. The server applies it where a song is asked for or played (also on a speaker); the kids screens list only that music, decided from the child's own plan and `musicLibraries[].kids`. When a grown-up chose libraries by hand the kids screens still list the household's music (the listing is the household's, D-062) and what is not chosen does not play; filtering that listing by hand-chosen libraries needs a source id on every album and story, and waits for a card of its own.
+
+**The grown-up Music has a For Kids place** (a shelf on its front page, a pill on a phone and a row in the sidebar of an iPad or Mac, only while a folder is marked): Play and Shuffle for the songs, then the albums and stories. It is one place for what a grown-up wants to give a child, not a second library: the same covers, pages and players.
+
+Rejected: a second flag per album (a folder is the unit a household already thinks in); hiding unmarked music from kids with no mark at all (a household without marks would lose its music silently); marking by the folder's name (the group is the existing word).

@@ -18,6 +18,7 @@ interface SourceRow {
   name: string;
   hint: MusicHint;
   available: number;
+  kids: number;
 }
 
 interface FileRow {
@@ -112,21 +113,35 @@ export class MusicScanner {
         ]);
         if (!existing) {
           this.db.run(
-            "insert into music_source (id, path, name, hint, available, created_at) values (?, ?, ?, ?, 1, ?)",
-            [randomUUID(), root.path, root.name, root.hint, this.now()],
+            "insert into music_source (id, path, name, hint, kids, available, created_at) values (?, ?, ?, ?, ?, 1, ?)",
+            [randomUUID(), root.path, root.name, root.hint, root.kids ? 1 : 0, this.now()],
           );
-        } else if (existing.name !== root.name || existing.hint !== root.hint) {
-          this.db.run("update music_source set name = ?, hint = ? where id = ?", [
+        } else if (
+          existing.name !== root.name ||
+          existing.hint !== root.hint ||
+          (existing.kids === 1) !== root.kids
+        ) {
+          this.db.run("update music_source set name = ?, hint = ?, kids = ? where id = ?", [
             root.name,
             root.hint,
+            root.kids ? 1 : 0,
             existing.id,
           ]);
-          if (existing.hint !== root.hint) this.relink(existing.id);
+          // What the apps hold says whether it is for the children: they take it again.
+          if (existing.hint !== root.hint || (existing.kids === 1) !== root.kids) {
+            this.relink(existing.id);
+          }
         }
       }
       const configured = new Set(roots.map((root) => root.path));
       for (const source of this.db.all<SourceRow>("select * from music_source")) {
-        if (!configured.has(source.path)) this.setAvailable(source, false);
+        if (!configured.has(source.path)) {
+          // A folder that is not configured any more is for nobody.
+          if (source.kids === 1) {
+            this.db.run("update music_source set kids = 0 where id = ?", [source.id]);
+          }
+          this.setAvailable(source, false);
+        }
       }
     });
   }

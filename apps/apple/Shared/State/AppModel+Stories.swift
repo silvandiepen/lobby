@@ -59,4 +59,15 @@ extension AppModel {
     var continueListening: [MusicBook] {
         music.isAvailable ? music.catalogue.continueListening(music.bookProgress) : []
     }
+
+    /// The music the kids screens show: the folders marked for the children when the household
+    /// has any and a grown-up did not choose the child's libraries by hand, else all of it.
+    var kidsMusic: MusicCatalogue {
+        kidsControl.hearsOnlyKidsMusic ? music.catalogue.forKids : music.catalogue
+    }
+
+    /// The stories a child began, within what they may hear.
+    var kidsContinueListening: [MusicBook] {
+        music.isAvailable ? kidsMusic.continueListening(music.bookProgress) : []
+    }
 }

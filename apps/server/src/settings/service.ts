@@ -634,6 +634,8 @@ export class SettingsService {
           const audioChanged =
             audio(added) ||
             audio(removed) ||
+            // A new name or group (for the children) of an audio folder is read at the start too.
+            audio(renamed) ||
             reread.some((one) => MUSIC.has(one.hint) || MUSIC.has(was.get(one.path)?.hint ?? ""));
           const video = (list: Root[]): Root[] => list.filter((one) => !MUSIC.has(one.hint));
           rescanFolders = video(added).length + video(reread).length;

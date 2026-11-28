@@ -57,7 +57,12 @@ enum Route: Hashable, Sendable {
 
 /// The places of the music.
 enum MusicSection: String, CaseIterable, Hashable, Sendable {
-    case home, artists, albums, songs, books, playlists, favourites
+    case home, artists, albums, songs, books, kids, playlists, favourites
+
+    /// The places to list: "For Kids" only while a folder marked for the children has music.
+    static func shown(in catalogue: MusicCatalogue) -> [MusicSection] {
+        allCases.filter { $0 != .kids || catalogue.hasKidsMusic }
+    }
 
     var title: String {
         switch self {
@@ -66,6 +71,7 @@ enum MusicSection: String, CaseIterable, Hashable, Sendable {
         case .albums: "Albums"
         case .songs: "Songs"
         case .books: "Stories"
+        case .kids: "For Kids"
         case .playlists: "Playlists"
         case .favourites: "Favourites"
         }
@@ -78,6 +84,7 @@ enum MusicSection: String, CaseIterable, Hashable, Sendable {
         case .albums: AppSymbol.albums
         case .songs: AppSymbol.songs
         case .books: AppSymbol.audiobooks
+        case .kids: AppSymbol.kids
         case .playlists: AppSymbol.playlists
         case .favourites: AppSymbol.favourite
         }

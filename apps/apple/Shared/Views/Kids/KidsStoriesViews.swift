@@ -18,9 +18,9 @@ struct KidsStoriesPage: View {
 
     var body: some View {
         let music = app.music
-        let books = music.isAvailable ? music.catalogue.sortedBooks : []
-        let albums = music.isAvailable ? music.catalogue.sortedAlbums : []
-        let begun = app.continueListening
+        let books = music.isAvailable ? app.kidsMusic.sortedBooks : []
+        let albums = music.isAvailable ? app.kidsMusic.sortedAlbums : []
+        let begun = app.kidsContinueListening
         GeometryReader { proxy in
             let room = max(200, proxy.size.width - 2 * KidsTheme.margin)
             ScrollView {

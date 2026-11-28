@@ -36,11 +36,14 @@ public struct MusicAlbum: Codable, Hashable, Sendable, Identifiable {
     public var coverId: String?
     public var mbid: String?
     public var addedAt: Date
+    /// From a folder a manager marked for the children. Nil from a server from before that.
+    public var kids: Bool?
+    public var isForKids: Bool { kids ?? false }
 
     public init(
         id: String, title: String, sortTitle: String? = nil, artistCredit: String, artistIds: [String],
         compilation: Bool = false, year: Int? = nil, genres: [String] = [], trackCount: Int, discCount: Int = 1,
-        durationMs: Int, coverId: String? = nil, mbid: String? = nil, addedAt: Date
+        durationMs: Int, coverId: String? = nil, mbid: String? = nil, addedAt: Date, kids: Bool? = nil
     ) {
         self.id = id
         self.title = title
@@ -56,6 +59,7 @@ public struct MusicAlbum: Codable, Hashable, Sendable, Identifiable {
         self.coverId = coverId
         self.mbid = mbid
         self.addedAt = addedAt
+        self.kids = kids
     }
 }
 
@@ -177,13 +181,16 @@ public struct MusicTrack: Codable, Hashable, Sendable, Identifiable {
     public var addedAt: Date
     public var available: Bool
     public var file: MusicFile
+    /// From a folder a manager marked for the children. Nil from a server from before that.
+    public var kids: Bool?
+    public var isForKids: Bool { kids ?? false }
 
     public init(
         id: String, title: String, sortTitle: String? = nil, artistCredit: String, artistIds: [String] = [],
         albumId: String? = nil, bookId: String? = nil, disc: Int? = nil, track: Int? = nil, year: Int? = nil,
         genres: [String] = [], composers: [String] = [], durationMs: Int?, chapters: [MusicChapter] = [],
         replayGain: ReplayGain? = nil, coverId: String? = nil, mbid: String? = nil, addedAt: Date,
-        available: Bool = true, file: MusicFile
+        available: Bool = true, file: MusicFile, kids: Bool? = nil
     ) {
         self.id = id
         self.title = title
@@ -205,6 +212,7 @@ public struct MusicTrack: Codable, Hashable, Sendable, Identifiable {
         self.addedAt = addedAt
         self.available = available
         self.file = file
+        self.kids = kids
     }
 
     /// The album's order: disc (none is 1), then track (none last), then title.
@@ -268,12 +276,15 @@ public struct MusicBook: Codable, Hashable, Sendable, Identifiable {
     public var addedAt: Date
     public var parts: [Part]
     public var chapters: [Chapter]
+    /// From a folder a manager marked for the children. Nil from a server from before that.
+    public var kids: Bool?
+    public var isForKids: Bool { kids ?? false }
 
     public init(
         id: String, title: String, sortTitle: String? = nil, authors: [String] = [], narrators: [String] = [],
         series: String? = nil, seriesPosition: Double? = nil, year: Int? = nil, genres: [String] = [],
         description: String? = nil, language: String? = nil, durationMs: Int, coverId: String? = nil,
-        addedAt: Date, parts: [Part], chapters: [Chapter] = []
+        addedAt: Date, parts: [Part], chapters: [Chapter] = [], kids: Bool? = nil
     ) {
         self.id = id
         self.title = title
@@ -291,6 +302,7 @@ public struct MusicBook: Codable, Hashable, Sendable, Identifiable {
         self.addedAt = addedAt
         self.parts = parts
         self.chapters = chapters
+        self.kids = kids
     }
 
     /// Where a moment of the book is: its part and the position in that file.

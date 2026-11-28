@@ -113,6 +113,12 @@ const bedtime: PlanBlock = {
   label: "Bedtime",
 };
 
+const sourceNamed = (name: string): string =>
+  db.get<{ id: string }>("select id from music_source where name = ?", [name])?.id ?? "";
+const trackOf = (source: string): string =>
+  db.get<{ id: string }>("select id from music_track where source_id = ?", [sourceNamed(source)])
+    ?.id ?? "";
+
 beforeAll(() => {
   files = makeTempDir("lobby-kids-control-files-");
   makeVideo(join(files, "Films/Balloon (2009)/Balloon (2009).mp4"), { seed: 1 });
@@ -120,6 +126,9 @@ beforeAll(() => {
   makeVideo(join(files, "Late/Scary (1999)/Scary (1999).mp4"), { seed: 3 });
   makeAudio(join(files, "Music/Band/Album/1.flac"), {
     tags: { title: "Song", artist: "Band", album: "Album", track: "1" },
+  });
+  makeAudio(join(files, "Little/Tiny Band/Lullabies/1.flac"), {
+    tags: { title: "Sleep", artist: "Tiny Band", album: "Lullabies", track: "1" },
   });
 }, 60_000);
 afterAll(() => {
@@ -147,7 +156,10 @@ beforeEach(async () => {
   music = new MusicLibrary(db, {
     dataDir: join(dir, "data"),
     music: {
-      roots: [{ path: join(dir, "Music"), name: "Music", hint: "music" }],
+      roots: [
+        { path: join(dir, "Music"), name: "Music", hint: "music", kids: false },
+        { path: join(dir, "Little"), name: "Little", hint: "music", kids: false },
+      ],
       cacheDir: join(dir, "music-cache"),
       maxCacheGb: 1,
       minFreeGb: 0,
@@ -902,8 +914,8 @@ describe("the grown-ups' answers", () => {
   });
 
   it("plays only the music libraries chosen for the child", async () => {
-    const source = db.get<{ id: string }>("select id from music_source")?.id ?? "";
-    const track = db.get<{ id: string }>("select id from music_track")?.id ?? "";
+    const source = sourceNamed("Music");
+    const track = trackOf("Music");
     await setPlan({ musicSourceIds: [source] });
     expect((await call(tablet.token, "GET", `/v1/music/tracks/${track}/content`)).status).toBe(200);
     await setPlan({ musicSourceIds: [] });
@@ -913,7 +925,60 @@ describe("the grown-ups' answers", () => {
       "GET",
       "/v1/me/kids",
     );
-    expect(libraries.body.musicLibraries.map((one) => one.id)).toEqual([source]);
+    expect(libraries.body.musicLibraries.map((one) => one.id).sort()).toEqual(
+      [source, sourceNamed("Little")].sort(),
+    );
+  });
+
+  describe("music folders for the children", () => {
+    const play = async (track: string): Promise<number> =>
+      (await call(tablet.token, "GET", `/v1/music/tracks/${track}/content`)).status;
+    const markLittle = (kids: boolean): void => {
+      music.scanner.syncSources([
+        { path: join(dir, "Music"), name: "Music", hint: "music", kids: false },
+        { path: join(dir, "Little"), name: "Little", hint: "music", kids },
+      ]);
+    };
+
+    it("keeps everything for a child while no folder is marked", async () => {
+      expect(await play(trackOf("Music"))).toBe(200);
+      expect(await play(trackOf("Little"))).toBe(200);
+    });
+
+    it("lets a child hear only the marked folders by default", async () => {
+      markLittle(true);
+      expect(await play(trackOf("Little"))).toBe(200);
+      expect(await play(trackOf("Music"))).toBe(404);
+      const playback = (id: string): Promise<{ status: number }> =>
+        call(tablet.token, "POST", `/v1/music/tracks/${id}/playback`, {});
+      expect((await playback(trackOf("Music"))).status).toBe(404);
+      expect((await playback(trackOf("Little"))).status).not.toBe(404);
+      const me = await call<{ musicLibraries: { name: string; kids: boolean }[] }>(
+        tablet.token,
+        "GET",
+        "/v1/me/kids",
+      );
+      expect(me.body.musicLibraries.map((one) => [one.name, one.kids])).toEqual([
+        ["Little", true],
+        ["Music", false],
+      ]);
+    });
+
+    it("lets a grown-up's explicit choice win over the marks", async () => {
+      markLittle(true);
+      await setPlan({ musicSourceIds: [sourceNamed("Music")] });
+      expect(await play(trackOf("Music"))).toBe(200);
+      expect(await play(trackOf("Little"))).toBe(404);
+      await setPlan({ musicSourceIds: [] });
+      expect(await play(trackOf("Little"))).toBe(404);
+    });
+
+    it("goes back to everything when the mark is taken away", async () => {
+      markLittle(true);
+      expect(await play(trackOf("Music"))).toBe(404);
+      markLittle(false);
+      expect(await play(trackOf("Music"))).toBe(200);
+    });
   });
 });
 

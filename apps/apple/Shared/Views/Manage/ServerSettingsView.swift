@@ -551,7 +551,6 @@ struct FolderList: View {
                 Toggle("For the Children", isOn: Binding(
                     get: { folder.isForKids },
                     set: { kids in replace(folder) { $0.group = kids ? LibraryFolder.kidsGroup : nil } }))
-                    .disabled(folder.hint == "music" || folder.hint == "audiobooks")
             }
             .padding(.vertical, AppTheme.Space.xs)
         }

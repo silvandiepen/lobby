@@ -150,8 +150,8 @@ Rules:
 
 Turning on **Kids Viewer** starts the viewer with every group whose name contains "kid" allowed,
 when there is one, and nothing else (`KidsSetup.defaultLimits` in
-`Shared/State/KidsPlanEditor.swift`). Music starts with all music libraries (`musicSourceIds` is
-null) and music on. A manager narrows both from there.
+`Shared/State/KidsPlanEditor.swift`). Music starts with the music libraries marked for the children, or all of them when none is
+(`musicSourceIds` is null, D-073) and music on. A manager narrows both from there.
 
 ### Fail closed when categories change
 
@@ -341,7 +341,14 @@ household's audiobooks are **Stories** in the apps (D-067).
   bar over the kids tabs shows it, with play and pause.
 - **The child's own place in each story** is kept, as a grown-up's is (`/v1/music/profiles/{id}/
   progress` of the child's own viewer), so it resumes on every device.
-- `musicSourceIds` is checked when a song plays; the listing itself is the household's.
+- **Which music a child hears** (D-073). A music or audiobook folder can be marked **For the
+  Children** (its `group` is Kids, as for films). A child whose `musicSourceIds` is null hears
+  **only the marked folders** when the household has any, and everything when it has none. A
+  grown-up's own choice of libraries always wins. The apps show a child only that music, and
+  the server answers `404` for a song of any other folder (when it plays and when it is asked for).
+  The grown-up Music has a **For Kids** place with the albums, songs and stories of those folders.
+- `musicSourceIds` is checked when a song plays; the listing itself is the household's. A choice by
+  hand narrows what plays, but the kids screens still list the household's music then.
 - A guest household with a part of the library has no music at all, kids included (D-052): no part
   of the library says what music is in it.
 - Limits per album, story or artist: **not built** (a card of its own).

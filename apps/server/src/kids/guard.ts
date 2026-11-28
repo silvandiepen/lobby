@@ -4,6 +4,7 @@ import { matchedRoutes } from "hono/route";
 import type { Device } from "../auth/devices.ts";
 import type { Database } from "../db/database.ts";
 import type { AppEnv } from "../http/app.ts";
+import { musicSourcesFor } from "../music/kids.ts";
 import type { KidsControl } from "./control.ts";
 import { kidsLimits, type KidsView } from "./limits.ts";
 import type { ModeNow } from "./plan.ts";
@@ -570,31 +571,23 @@ export function kidsGuard(deps: GuardDeps): MiddlewareHandler<AppEnv> {
     const need = Object.hasOwn(KIDS_MODE_ROUTES, key) ? KIDS_MODE_ROUTES[key] : undefined;
     const allowed = modeAllows(db, need, state, plan.music, asset);
     // A song of a music library the child was not given is not there for it.
-    if (
-      allowed === true &&
-      plan.musicSourceIds !== null &&
-      key.startsWith("GET /v1/music/tracks/:id")
-    ) {
+    const sources = allowed === true ? musicSourcesFor(db, plan.musicSourceIds) : null;
+    if (allowed === true && sources !== null && key.startsWith("GET /v1/music/tracks/:id")) {
       const track = param(pattern, path, "id");
       const source = db.get<{ source_id: string }>(
         "select source_id from music_track where id = ?",
         [track ?? ""],
       )?.source_id;
-      if (source === undefined || !plan.musicSourceIds.includes(source)) {
+      if (source === undefined || !sources.includes(source)) {
         return { state, allowed: null };
       }
     }
-    if (
-      allowed === true &&
-      plan.musicSourceIds !== null &&
-      key === "POST /v1/music/tracks/:id/playback"
-    ) {
+    if (allowed === true && sources !== null && key === "POST /v1/music/tracks/:id/playback") {
       const source = db.get<{ source_id: string }>(
         "select source_id from music_track where id = ?",
         [param(pattern, path, "id") ?? ""],
       )?.source_id;
-      if (source === undefined || !plan.musicSourceIds.includes(source))
-        return { state, allowed: null };
+      if (source === undefined || !sources.includes(source)) return { state, allowed: null };
     }
     return { state, allowed };
   };

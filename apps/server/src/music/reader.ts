@@ -36,6 +36,8 @@ export interface ApiAlbum {
   coverId: string | null;
   mbid: string | null;
   addedAt: number;
+  /** From a folder marked for the children (every one of its songs is). */
+  kids: boolean;
 }
 
 export interface ApiTrack {
@@ -58,6 +60,8 @@ export interface ApiTrack {
   mbid: string | null;
   addedAt: number;
   available: boolean;
+  /** From a folder marked for the children. */
+  kids: boolean;
   file: {
     revision: string;
     sizeBytes: number;
@@ -89,6 +93,8 @@ export interface ApiBook {
   durationMs: number;
   coverId: string | null;
   addedAt: number;
+  /** From a folder marked for the children. */
+  kids: boolean;
   parts: { trackId: string; startMs: number; durationMs: number | null }[];
   chapters: {
     title: string | null;
@@ -163,6 +169,7 @@ interface TrackRow {
   bit_depth: number | null;
   channels: number | null;
   playability: "direct" | "convert" | null;
+  kids: number;
 }
 
 interface BookRow {
@@ -267,6 +274,7 @@ export class MusicReader {
   albums(ids: string[]): ApiAlbum[] {
     if (ids.length === 0) return [];
     const credits = this.credits(ids);
+    const kids = this.kidsOf("album_id", ids);
     return this.db
       .all<AlbumRow>(
         `select music_album.* from json_each(?) as wanted
@@ -295,8 +303,29 @@ export class MusicReader {
           coverId: row.cover_id,
           mbid: row.mbid,
           addedAt: row.added_at,
+          kids: kids.has(row.id),
         };
       });
+  }
+
+  /**
+   * Which of these albums or books are for the children: they have songs, and every song is in
+   * a folder marked for them.
+   */
+  private kidsOf(column: "album_id" | "book_id", ids: string[]): Set<string> {
+    return new Set(
+      this.db
+        .all<{ id: string }>(
+          `select wanted.value as id from json_each(?) as wanted
+           where exists (select 1 from music_track where music_track.${column} = wanted.value)
+             and not exists (
+               select 1 from music_track
+               join music_source on music_source.id = music_track.source_id
+               where music_track.${column} = wanted.value and music_source.kids = 0)`,
+          [JSON.stringify(ids)],
+        )
+        .map((row) => row.id),
+    );
   }
 
   tracks(ids: string[]): ApiTrack[] {
@@ -304,7 +333,8 @@ export class MusicReader {
     const credits = this.credits(ids);
     return this.db
       .all<TrackRow>(
-        `select music_track.*, (music_track.available = 1 and music_source.available = 1) as reachable
+        `select music_track.*, (music_track.available = 1 and music_source.available = 1) as reachable,
+           music_source.kids as kids
          from json_each(?) as wanted
          cross join music_track on music_track.id = wanted.value
          cross join music_source on music_source.id = music_track.source_id
@@ -334,6 +364,7 @@ export class MusicReader {
           mbid: tags.recordingMbid ?? null,
           addedAt: row.first_seen_at,
           available: row.reachable === 1,
+          kids: row.kids === 1,
           file: {
             revision: row.revision,
             sizeBytes: row.size,
@@ -377,6 +408,7 @@ export class MusicReader {
       if (known) known.push(part);
       else parts.set(part.book_id, [part]);
     }
+    const kids = this.kidsOf("book_id", ids);
     return this.db
       .all<BookRow>(
         `select music_book.* from json_each(?) as wanted
@@ -400,6 +432,7 @@ export class MusicReader {
           durationMs: row.duration_ms,
           coverId: row.cover_id,
           addedAt: row.added_at,
+          kids: kids.has(row.id),
           ...layOut(parts.get(row.id) ?? []),
         };
       });

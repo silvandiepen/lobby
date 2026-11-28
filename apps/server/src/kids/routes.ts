@@ -73,8 +73,12 @@ export function describeRequest(
 }
 
 /** The music libraries there are, for choosing which a child hears. */
-function musicLibraries(db: Database): { id: string; name: string; hint: string }[] {
-  return db.all("select id, name, hint from music_source order by name, id");
+function musicLibraries(db: Database): { id: string; name: string; hint: string; kids: boolean }[] {
+  return db
+    .all<{ id: string; name: string; hint: string; kids: number }>(
+      "select id, name, hint, kids from music_source order by name, id",
+    )
+    .map((row) => ({ ...row, kids: row.kids === 1 }));
 }
 
 function fail(error: unknown): never {

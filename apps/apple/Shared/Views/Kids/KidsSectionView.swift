@@ -46,7 +46,7 @@ struct KidsSectionView: View {
                 }
                 if !cards.isEmpty { continuing(cards, room: room) }
                 if section == .home {
-                    let begun = app.continueListening
+                    let begun = app.kidsContinueListening
                     if !begun.isEmpty { KidsKeepListeningRow(books: begun, room: room, isWide: isWide) }
                 }
                 KidsCategories(categories: categories(library), isWide: isWide)

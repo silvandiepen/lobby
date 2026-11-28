@@ -15,9 +15,9 @@ struct TVKidsStories: View {
 
     var body: some View {
         let music = app.music
-        let books = music.isAvailable ? music.catalogue.sortedBooks : []
-        let albums = music.isAvailable ? music.catalogue.sortedAlbums : []
-        let begun = app.continueListening
+        let books = music.isAvailable ? app.kidsMusic.sortedBooks : []
+        let albums = music.isAvailable ? app.kidsMusic.sortedAlbums : []
+        let begun = app.kidsContinueListening
         ScrollView {
             LazyVStack(alignment: .leading, spacing: TVMetrics.shelfGap) {
                 HStack(spacing: AppTheme.Space.l) {

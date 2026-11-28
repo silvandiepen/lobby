@@ -137,6 +137,8 @@ final class KidsControlModel {
     private(set) var plan: KidsPlan?
     /// Who is asked, by name.
     private(set) var askNames: [String] = []
+    /// The household's music folders, with which are for the children.
+    private(set) var musicLibraries: [KidsMusicLibrary] = []
     /// Whether this device is to lock itself to Lobby while the child is in front: what the
     /// server said last, on the live channel or with the plan; offline and before that, what the
     /// signed copy says. A lock switched on holds offline until the device hears otherwise.
@@ -144,6 +146,12 @@ final class KidsControlModel {
 
     /// The places to watch on this device.
     var places: [KidsPlace] { plan?.places ?? cache.copy?.plan.places ?? [] }
+
+    /// Whether this child hears only the music folders marked for the children: the household
+    /// has some, and the child's libraries were not chosen by hand (D-073).
+    var hearsOnlyKidsMusic: Bool {
+        KidsMusicLibrary.hearsOnlyKidsMusic(chosen: plan?.musicSourceIds, libraries: musicLibraries)
+    }
 
     /// What the asking page says: "Asking Mum and Dad…".
     var askingText: String { KidsAskText.asking(askNames) }
@@ -207,6 +215,7 @@ final class KidsControlModel {
         now = me.now
         plan = me.plan
         askNames = me.askNames
+        musicLibraries = me.musicLibraries
         if let request = me.request { self.request = request }
         do {
             try cache.accept(me, deviceID: deviceID, clock: clock)
