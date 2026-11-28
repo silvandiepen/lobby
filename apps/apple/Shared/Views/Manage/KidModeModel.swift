@@ -46,7 +46,7 @@ enum KidModeLength: Hashable, Identifiable, CaseIterable {
         case .halfHour: "30 min"
         case .hour: "1 hour"
         case .twoHours: "2 hours"
-        case .nextSwitch: "Until the next switch"
+        case .nextSwitch: "Next switch"
         case .untilTime: "Until…"
         }
     }
