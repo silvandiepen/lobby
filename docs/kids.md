@@ -347,8 +347,12 @@ household's audiobooks are **Stories** in the apps (D-067).
   grown-up's own choice of libraries always wins. The apps show a child only that music, and
   the server answers `404` for a song of any other folder (when it plays and when it is asked for).
   The grown-up Music has a **For Kids** place with the albums, songs and stories of those folders.
-- `musicSourceIds` is checked when a song plays; the listing itself is the household's. A choice by
-  hand narrows what plays, but the kids screens still list the household's music then.
+- A child's device gets the same music from the server as it may play: `GET /v1/music/library`
+  (its pages and its cursor, which starts over when the set of folders changes), the artist,
+  album and book pages (their song lists too) and the covers show only what is in the folders
+  the child hears, and the other ids answer `404`, like the songs. A device that is not bound
+  to a child (a grown-up's phone showing a kids viewer) is sent everything, and the app narrows
+  it to the marked folders.
 - A guest household with a part of the library has no music at all, kids included (D-052): no part
   of the library says what music is in it.
 - Limits per album, story or artist: **not built** (a card of its own).

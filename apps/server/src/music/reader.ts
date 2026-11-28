@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Database } from "../db/database.ts";
 import { VARIOUS_ARTISTS } from "./catalogue.ts";
+import { inSources } from "./kids.ts";
 import { nameKey, sortKey } from "./names.ts";
 import { COMPACT_KBPS, isCompactAlready } from "./copies.ts";
 import {
@@ -439,7 +440,11 @@ export class MusicReader {
   }
 
   /** One page of what changed after `after`, oldest change first; null starts at the beginning. */
-  page(after: { revision: number; id: string } | null, limit: number): MusicPage {
+  page(
+    after: { revision: number; id: string } | null,
+    limit: number,
+    sources: string[] | null = null,
+  ): MusicPage {
     const current = Number(this.db.getMeta("music_revision") ?? "0");
     const from = after ?? { revision: 0, id: "" };
     // A row value, so the index is walked from exactly there whatever the size of the library.
@@ -452,8 +457,12 @@ export class MusicReader {
     const more = rows.length > limit;
     const page = rows.slice(0, limit);
     const last = page.at(-1);
+    // Only what is in the folders given (a child's); the cursor still moves past the rest.
     const of = (kind: MusicKind): string[] =>
-      page.filter((row) => row.kind === kind && row.removed === 0).map((row) => row.id);
+      page
+        .filter((row) => row.kind === kind && row.removed === 0)
+        .map((row) => row.id)
+        .filter((id) => inSources(this.db, kind, id, sources));
     return {
       artists: this.artists(of("artist")),
       albums: this.albums(of("album")),
@@ -477,16 +486,16 @@ export class MusicReader {
     );
   }
 
-  tracksOfAlbum(id: string): ApiTrack[] {
-    return this.ordered("album_id = ?", id);
+  tracksOfAlbum(id: string, sources: string[] | null = null): ApiTrack[] {
+    return this.ordered("album_id = ?", id, sources);
   }
 
-  tracksOfBook(id: string): ApiTrack[] {
-    return this.ordered("book_id = ?", id);
+  tracksOfBook(id: string, sources: string[] | null = null): ApiTrack[] {
+    return this.ordered("book_id = ?", id, sources);
   }
 
   /** Albums under their own name or with them on a track. */
-  albumsOfArtist(id: string): ApiAlbum[] {
+  albumsOfArtist(id: string, sources: string[] | null = null): ApiAlbum[] {
     return this.albums(
       this.db
         .all<{ id: string }>(
@@ -497,18 +506,24 @@ export class MusicReader {
            order by year is null, year, sort_title`,
           [id],
         )
-        .map((row) => row.id),
+        .map((row) => row.id)
+        .filter((album) => inSources(this.db, "album", album, sources)),
     );
   }
 
-  private ordered(where: "album_id = ?" | "book_id = ?", id: string): ApiTrack[] {
+  private ordered(
+    where: "album_id = ?" | "book_id = ?",
+    id: string,
+    sources: string[] | null,
+  ): ApiTrack[] {
     return this.tracks(
       this.db
         .all<{ id: string }>(
           `select id from music_track where ${where} order by coalesce(disc, 1), track is null, track, rel_path`,
           [id],
         )
-        .map((row) => row.id),
+        .map((row) => row.id)
+        .filter((track) => inSources(this.db, "track", track, sources)),
     );
   }
 }
