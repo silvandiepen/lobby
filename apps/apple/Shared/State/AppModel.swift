@@ -1053,6 +1053,12 @@ final class AppModel {
         await kidsControl.askAgain(using: client, profileID: isBoundToKids ? nil : activeProfile?.id)
     }
 
+    /// "Ask Mum" on the resting page.
+    func askKidsFromRest() async {
+        guard let client else { return }
+        await kidsControl.askFromRest(using: client, profileID: isBoundToKids ? nil : activeProfile?.id)
+    }
+
     /// A film stopped while a child watched. If that is because it is not allowed any more,
     /// the refresh closes it and takes it off the pages.
     func kidsPlaybackFailed() async {

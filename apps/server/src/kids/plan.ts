@@ -139,6 +139,8 @@ export interface Grant {
   until: number;
   by: string;
   at: number;
+  /** Given to a child that asked from rest: it lifts Nothing too (D-075). */
+  lifts?: boolean;
 }
 
 export type PlaceState =
@@ -370,6 +372,18 @@ export function planModeAt(plan: KidsPlan, context: PlanContext, at: number): So
   return source;
 }
 
+/** What an answer for the whole app gives: Watch, or Listen. */
+function granted<T extends object>(base: T, grant: Grant, music: boolean) {
+  const watch = grant.mode === "everything";
+  return {
+    ...base,
+    browse: watch,
+    video: watch ? ("all" as const) : ("none" as const),
+    listening: music,
+    grantId: grant.id,
+  };
+}
+
 /** What a kids viewer may do at a moment: the plan's mode, and the answers that run then. */
 export function modeAt(plan: KidsPlan, context: PlanContext, at: number): ModeAt {
   const source = planModeAt(plan, context, at);
@@ -380,8 +394,21 @@ export function modeAt(plan: KidsPlan, context: PlanContext, at: number): ModeAt
       return { ...base, browse: true, video: "all", listening: music };
     case "listening":
       return { ...base, browse: false, video: "none", listening: music };
-    case "nothing":
-      return { ...base, browse: false, video: "none", listening: false };
+    case "nothing": {
+      // A child may ask from rest, and the answer lifts it for its length. A grown-up's
+      // override stays above an answer given before it (D-075).
+      const lifted = context.grants
+        .filter(
+          (one) =>
+            one.lifts === true &&
+            one.itemId === null &&
+            one.until > at &&
+            (source.reason !== "override" || one.at >= (context.override?.setAt ?? 0)),
+        )
+        .sort((a, b) => b.at - a.at || b.until - a.until)[0];
+      if (!lifted) return { ...base, browse: false, video: "none", listening: false };
+      return granted(base, lifted, music);
+    }
     case "ask":
       break;
   }
@@ -392,14 +419,7 @@ export function modeAt(plan: KidsPlan, context: PlanContext, at: number): ModeAt
     .sort((a, b) => b.at - a.at || b.until - a.until)[0];
   if (plan.askStyle === "open") {
     if (!app) return { ...base, browse: false, video: "none", listening: false, waiting: true };
-    const watch = app.mode === "everything";
-    return {
-      ...base,
-      browse: watch,
-      video: watch ? "all" : "none",
-      listening: music,
-      grantId: app.id,
-    };
+    return granted(base, app, music);
   }
   // Ask per title: looking and listening are free, video needs a yes.
   if (app?.mode === "everything") {

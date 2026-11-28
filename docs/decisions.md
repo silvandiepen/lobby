@@ -780,3 +780,17 @@ Context: "The settings panels are really huge long pages with all kinds of thing
 **No Notifications page.** The apps have no notification settings yet; an empty page would only be one more row. The sidebar's Devices and Viewers keeps the household's devices and viewers together, without the links to the server's pages.
 
 Rejected: keeping the server's sections as pages (General still mixed the name, Play On and history); one Server page with sections folded open (still long, and the review bar would cover all of it); a tab bar of Settings on the Mac (twenty-odd pages do not fit tabs).
+
+## D-075 A resting child can ask a grown-up to open Lobby
+
+Context: in Nothing a child's device said "Lobby is resting" and nothing more; only Ask to open let a child ask. Sil wants a child with no access right now to be able to ask, and the grown-up to get a real push with Watch, Listen and No.
+
+**The resting page has a big "Ask <grown-up>".** It names the household's deciders as the asking page does. It sends the same question (`kind: open`) through `POST /v1/me/kids/requests`, with the same limits: one at a time, ten minutes, six an hour. While it waits the page is the existing "Asking Mum…". A grown-up's push is the same (`LOBBY_KIDS_QUESTION`, Watch / Listen / No, same payload), so it composes with the push registration fix. Offline there is no button: nobody can be asked.
+
+**The server accepts an `open` question in Nothing** whatever put the child there: the schedule, a place, away, screen time up, or a grown-up's own override. The question for a title stays Ask per title's. The guard needed no change: the route is open in every mode; only `control.ask` refused with `409 not_asking`, and it still does for Everything and Only listening.
+
+**An answer from rest lifts the rest for its length.** Watch or Listen gives a grant, for the length asked, by default until the plan's next switch, else an hour; No gives nothing and the child sees a kind "Not now" on the resting page again, with the button. A grant is flagged `lifts` when it was given while the child rested (`kids_grant.lifts`, migration 32); an answer under Ask first never lifts a later Nothing, so a Watch for two hours at 19:00 does not run through a 19:30 bedtime of Nothing.
+
+**During a grown-up's override of Nothing, asking is allowed.** The grown-up can still say no, and a child that is held back on purpose is exactly one that may want to ask. An answer to it lifts the override until it runs out. An override a grown-up sets after that answer wins over it again (the answer must be newer than the override).
+
+Rejected: asking only in Ask to open (the point is to ask where nothing is open); a second kind of question (the grown-ups' sheet, the push and the limits would all need to know it); no asking under an override (it would make the lock-out unanswerable even to a grown-up standing next to the child).

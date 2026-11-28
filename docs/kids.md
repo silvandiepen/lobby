@@ -193,7 +193,7 @@ In the order of strictness, strictest first: **Nothing**, **Only listening**, **
 | Ask per title | The kids screens; a film's Play is **Ask to Watch** | The kids screens with Play; the server refuses the film (`403 kids_mode`). Ask to watch on the TV is **not built** |
 | Only listening | "Time to listen": Stories and Music, nothing to watch | The child's page and Stories: "Time to listen", stories and music. Without music for the child: "Films and series come back later." |
 | Ask to open | Only the asking page: "Asking Mum and Dad…", with Try again after No or no answer | The same words, without Try again: after No or no answer the TV keeps saying so until the mode changes (`TVKidsControlPage`). Try again on the TV is **not built** |
-| Nothing | "Lobby is resting" and when it opens again | The same |
+| Nothing | "Lobby is resting" and when it opens again, with a big **Ask Mum** that sends the same question as Ask to open (D-075); "Asking Mum…" while it waits and a kind "Not now" after No | "Lobby is resting" and when it opens again. Asking from the TV is **not built** |
 
 On the TV the child's own page (picture, Change Picture, For Grown-ups) stays in every mode.
 
