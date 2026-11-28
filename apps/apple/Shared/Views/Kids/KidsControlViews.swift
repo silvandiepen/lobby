@@ -53,6 +53,7 @@ struct KidsControlPage: View {
         }
         .buttonStyle(ProminentButtonStyle())
         .controlSize(.extraLarge)
+        .frame(maxWidth: 420)
         .disabled(wait)
         .accessibilityIdentifier("kids-ask-from-rest")
     }
