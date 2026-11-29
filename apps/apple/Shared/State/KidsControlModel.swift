@@ -318,6 +318,12 @@ final class KidsControlModel {
         }
     }
 
+    /// The server time estimated from the cached monotonic anchor while offline.
+    var offlineTrustedTimeMs: Int64? {
+        guard isOffline, cache.copy != nil else { return nil }
+        return cache.moments(clock).first
+    }
+
     /// Without the server: what the signed copy says, away, at the place this device says.
     func wentOffline(place: KidsPlaceReport = .unknown) {
         isOffline = true

@@ -149,7 +149,7 @@ public struct KidsPlanCache: Codable, Hashable, Sendable {
             // Offline is not away: the plan as it is, with what last ran (docs/decisions.md, "Kids control").
             timeZone: zone, away: false, place: place,
             videoSeconds: { day in max(counted[day] ?? 0, day == copied.day ? copied.seconds : 0) },
-            override: copy.override, grants: copy.grants)
+            override: copy.override, countdown: copy.countdown, grants: copy.grants)
         let moments = moments(clock)
         let states = moments.map { moment -> KidsNow in
             if moment > copy.validUntil || moment < copy.issuedAt - Self.toleranceMs {

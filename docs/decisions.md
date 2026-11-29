@@ -826,3 +826,19 @@ Context: in Nothing a child's device said "Lobby is resting" and nothing more; o
 **During a grown-up's override of Nothing, asking is allowed.** The grown-up can still say no, and a child that is held back on purpose is exactly one that may want to ask. An answer to it lifts the override until it runs out. An override a grown-up sets after that answer wins over it again (the answer must be newer than the override).
 
 Rejected: asking only in Ask to open (the point is to ask where nothing is open); a second kind of question (the grown-ups' sheet, the push and the limits would all need to know it); no asking under an override (it would make the lock-out unanswerable even to a grown-up standing next to the child).
+
+## D-077 Turn off with a countdown: a scheduled switch to Nothing the child can see
+
+Context: a parent who turns Lobby off for a child gets a fight. "One more minute" is easier to take when the child sees the minute going. Sil asked for "Turn off with countdown": 1, 2, 5, 10, 15 minutes or their own, a big countdown on the child's screen, and at zero Lobby is resting.
+
+**A countdown is its own row, not an override that starts later.** `kids_countdown` holds one per child: when it is due (`ends_at`) and until when Nothing then holds (`until`). It is beside the override, not in it: a running override ("Only listening until 18:00") keeps holding until the countdown is due, and the countdown wins from then on. A mode a grown-up sets meanwhile, or "Back to the schedule", cancels it. No timer fires anything: the plan's resolver reads the row like an override, so what the child may do is right at the moment it is due for every guard, with a restart in between, and offline (the signed copy carries `countdown`). The 5 s clock only tells the devices.
+
+**After zero it lasts as Nothing normally does:** until the next switch of the schedule when that is today, else until tonight, or the length picked in the sheet. "Now" ends the countdown and sets that Nothing at once.
+
+**The child's screen counts by the server's clock.** The device takes the server's time from `me/kids` and from each `kidsMode` event (`serverTime`) and counts on its steady clock, so a wrong device clock changes nothing. At zero the device does not wait for the server: the sound fades over the last two seconds, the film pauses, the resting screen comes; the server says the same a moment later. A film or song keeps playing meanwhile, with the card over it in the last minute (iPhone, iPad, Mac and Apple TV). The ring is calm: no flashing and no sound.
+
+**Siri:** a phrase holds one parameter, so "Turn off Tig with a countdown in Lobby" asks "In how long?" (default 5 minutes); in Shortcuts the length is a field.
+
+Rejected: a timer in the server that sets the override when due (lost on a restart, and an offline device would not know); an override with a start time (it would replace the running one while the child still watches); counting by the device's clock (a child can set it).
+
+Migration 34 adds the countdown table after the rest-grant field in migration 33. A countdown takes precedence over any answer given before it is due.

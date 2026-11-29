@@ -22,6 +22,9 @@ import Testing
     @MainActor private final class Server {
         var overrides: [(KidsMode, KidsLength?)] = []
         var ended = 0
+        var countdowns: [(Int, KidsLength?)] = []
+        var cancelled = 0
+        var finished = 0
         var plans: [KidsPlan] = []
         var plan = KidsPlan.none
 
@@ -40,6 +43,20 @@ import Testing
                     self.plans.append(plan)
                     self.plan = plan
                     return KidModeTests.view(KidModeTests.now(.everything), plan: plan)
+                },
+                countdown: { seconds, length in
+                    self.countdowns.append((seconds, length))
+                    var now = KidModeTests.now(.everything)
+                    now.countdown = KidsOffCountdown(endsAt: 1_800_000_000_000 + Int64(seconds) * 1000, until: 1_800_003_600_000, setAt: 1_800_000_000_000)
+                    return KidModeTests.view(now)
+                },
+                cancelCountdown: {
+                    self.cancelled += 1
+                    return KidModeTests.view(KidModeTests.now(.everything))
+                },
+                finishCountdown: {
+                    self.finished += 1
+                    return KidModeTests.view(KidModeTests.now(.nothing, reason: .override))
                 })
         }
     }
@@ -68,6 +85,60 @@ import Testing
             await model.set(.nothing)
             #expect(server.overrides.last?.1 == expected)
         }
+    }
+
+    // MARK: Turn off with countdown
+
+    @Test func turnsOffAfterTheChosenMinutesForTheChosenLength() async {
+        let server = Server()
+        let model = model(server)
+        #expect(model.countdownMinutes == 5 && KidsTurnOffText.minuteChoices == [1, 2, 5, 10, 15])
+        await model.turnOff(inMinutes: 5)
+        #expect(server.countdowns.count == 1)
+        #expect(server.countdowns[0].0 == 300)
+        #expect(server.countdowns[0].1 == .nextSwitch)
+        #expect(model.countdown?.endsAt == 1_800_000_300_000)
+        #expect(KidModeText.status(model.now).contains("turning off at"))
+        model.length = .hour
+        await model.turnOff(inMinutes: 2)
+        #expect(server.countdowns.last?.0 == 120 && server.countdowns.last?.1 == .minutes(60))
+    }
+
+    @Test func cancelsAndTurnsOffNow() async {
+        let server = Server()
+        let model = model(server)
+        await model.turnOff(inMinutes: 1)
+        await model.cancelCountdown()
+        #expect(server.cancelled == 1 && model.countdown == nil)
+        await model.turnOffNow()
+        #expect(server.finished == 1 && model.now?.at.mode == .nothing)
+    }
+
+    @Test func onlyAnAdminTurnsOffWithACountdown() async {
+        let server = Server()
+        let model = model(server, allowed: false)
+        await model.turnOff(inMinutes: 5)
+        #expect(server.countdowns.isEmpty && model.problem != nil)
+    }
+
+    @Test func saysHowLongIsLeftInAChildsWords() {
+        #expect(KidsTurnOffText.clock(272) == "4:32")
+        #expect(KidsTurnOffText.clock(0.2) == "0:01")
+        #expect(KidsTurnOffText.clock(-3) == "0:00")
+        #expect(KidsTurnOffText.line(left: 272) == "Lobby rests in 4:32")
+        #expect(KidsTurnOffText.parent(left: 272) == "Turning off in 4:32")
+        #expect(KidsTurnOffText.hint(left: 45).contains("Almost time"))
+        #expect(!KidsTurnOffText.hint(left: 120).contains("Almost time"))
+    }
+
+    @Test func countsDownByTheServersClockNotTheDevices() {
+        let timer = KidsTurnOffTimer()
+        // The server says it is T; the device's own clock is irrelevant from then on.
+        timer.note(serverTime: 1_000_000)
+        let countdown = KidsOffCountdown(endsAt: 1_300_000, until: 1_900_000, setAt: 1_000_000)
+        let left = timer.left(countdown)
+        #expect(left > 299 && left <= 300)
+        #expect(timer.fraction(countdown) > 0.99)
     }
 
     @Test func aTimeThatHasPassedMeansThatTimeTomorrow() {

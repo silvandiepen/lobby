@@ -211,6 +211,23 @@ extension LobbyClient {
         try await send("DELETE", ["profiles", profileID, "kids", "override"])
     }
 
+    /// `PUT /v1/profiles/{id}/kids/countdown`: "Turn off in 5 minutes". `length` is how long it then stays off.
+    public func setKidsCountdown(seconds: Int, length: KidsLength?, profileID: String) async throws -> KidsPlanView {
+        var body = lengthFields(length)
+        body["seconds"] = .number(Double(seconds))
+        return try await send("PUT", ["profiles", profileID, "kids", "countdown"], body: body)
+    }
+
+    /// `DELETE /v1/profiles/{id}/kids/countdown`: Lobby stays as it is.
+    public func cancelKidsCountdown(profileID: String) async throws -> KidsPlanView {
+        try await send("DELETE", ["profiles", profileID, "kids", "countdown"])
+    }
+
+    /// `POST /v1/profiles/{id}/kids/countdown/now`: turn off now, for as long as the countdown said.
+    public func finishKidsCountdown(profileID: String) async throws -> KidsPlanView {
+        try await send("POST", ["profiles", profileID, "kids", "countdown", "now"])
+    }
+
     /// `PATCH /v1/profiles/{id}/kids/answer`: Watch to Listen, or back, for the answer that runs.
     public func switchKidsAnswer(_ answer: KidsAnswer, profileID: String) async throws -> KidsPlanView {
         try await send("PATCH", ["profiles", profileID, "kids", "answer"], body: ["answer": answer.rawValue])

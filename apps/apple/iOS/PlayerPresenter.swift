@@ -119,6 +119,19 @@ struct PlayerPresenter: UIViewControllerRepresentable {
                     view.widthAnchor.constraint(lessThanOrEqualTo: parent.widthAnchor),
                 ]
             }
+            // "Lobby rests in 0:42": the last minute of a countdown, over a film that goes on.
+            // It fills the picture and takes no touch, so it needs no size of its own.
+            embed(
+                KidsPlayerCountdown(model: model).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top), in: controller,
+                fills: true
+            ) { view, parent in
+                [
+                    view.topAnchor.constraint(equalTo: parent.safeAreaLayoutGuide.topAnchor, constant: 8),
+                    view.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
+                    view.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+                    view.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+                ]
+            }.isUserInteractionEnabled = false
             embed(ReconnectingNotice(model: model), in: controller) { view, parent in
                 [
                     view.centerXAnchor.constraint(equalTo: parent.centerXAnchor),

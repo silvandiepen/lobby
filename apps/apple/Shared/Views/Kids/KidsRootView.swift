@@ -16,6 +16,7 @@ struct KidsRootView: View {
         } else if screen == .listening, app.kidsControl.now?.at.listening == true {
             // Only listening lands on the stories, the one place there is.
             KidsListeningRoot()
+                .overlay(alignment: .top) { KidsCountdown() }
                 .environment(\.lobbyIsPlayful, true)
                 .preferredColorScheme(.dark)
         } else {

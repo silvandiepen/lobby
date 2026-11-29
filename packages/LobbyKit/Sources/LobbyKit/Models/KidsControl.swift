@@ -323,6 +323,21 @@ public struct KidsOverride: Codable, Hashable, Sendable {
     }
 }
 
+/// "Turn off in 5 minutes": Lobby goes to Nothing at `endsAt` and stays so until `until`
+/// (milliseconds, the server's time). Until then the plan holds as it did.
+public struct KidsOffCountdown: Codable, Hashable, Sendable {
+    public var endsAt: Int64
+    public var until: Int64
+    /// When it was set: the ring's full circle runs from here.
+    public var setAt: Int64?
+
+    public init(endsAt: Int64, until: Int64, setAt: Int64? = nil) {
+        self.endsAt = endsAt
+        self.until = until
+        self.setAt = setAt
+    }
+}
+
 /// A grown-up's answer to Ask first, while it runs.
 public struct KidsGrant: Codable, Hashable, Sendable, Identifiable {
     public var id: String
@@ -454,16 +469,25 @@ public struct KidsNow: Codable, Hashable, Sendable {
     public var until: Int64?
     public var next: KidsModeAt?
     public var screenTime: ScreenTimeToday?
+    /// A countdown that has not run out: when Lobby turns off. Nil: none.
+    public var countdown: KidsOffCountdown?
+    /// The server's time when this was said (the event's `serverTime`), in milliseconds; not part of
+    /// what is sent. For a device that works out how long is left by the server's clock, not its own.
+    public var servedAt: Int64?
 
-    public init(at: KidsModeAt, until: Int64? = nil, next: KidsModeAt? = nil, screenTime: ScreenTimeToday? = nil) {
+    public init(
+        at: KidsModeAt, until: Int64? = nil, next: KidsModeAt? = nil, screenTime: ScreenTimeToday? = nil,
+        countdown: KidsOffCountdown? = nil
+    ) {
         self.at = at
         self.until = until
         self.next = next
         self.screenTime = screenTime
+        self.countdown = countdown
     }
 
-    // The server sends one flat object: the moment's fields with `until`, `next`, `screenTime`.
-    private enum CodingKeys: String, CodingKey { case until, next, screenTime }
+    // The server sends one flat object: the moment's fields with `until`, `next`, `screenTime`, `countdown`.
+    private enum CodingKeys: String, CodingKey { case until, next, screenTime, countdown }
 
     public init(from decoder: any Decoder) throws {
         at = try KidsModeAt(from: decoder)
@@ -471,6 +495,7 @@ public struct KidsNow: Codable, Hashable, Sendable {
         until = try c.decodeIfPresent(Int64.self, forKey: .until)
         next = try c.decodeIfPresent(KidsModeAt.self, forKey: .next)
         screenTime = try c.decodeIfPresent(ScreenTimeToday.self, forKey: .screenTime)
+        countdown = try c.decodeIfPresent(KidsOffCountdown.self, forKey: .countdown)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -479,6 +504,7 @@ public struct KidsNow: Codable, Hashable, Sendable {
         try c.encodeIfPresent(until, forKey: .until)
         try c.encodeIfPresent(next, forKey: .next)
         try c.encodeIfPresent(screenTime, forKey: .screenTime)
+        try c.encodeIfPresent(countdown, forKey: .countdown)
     }
 }
 
@@ -600,6 +626,8 @@ public struct KidsPlanCopy: Codable, Hashable, Sendable {
     public var timeZone: String
     public var plan: KidsPlan
     public var override: KidsOverride?
+    /// A switch to Nothing that is due. Nil from a server from before countdowns.
+    public var countdown: KidsOffCountdown?
     public var grants: [KidsGrant]
     public var screenTime: ScreenTime
     /// Whether this device locks itself to Lobby in kids mode. Nil from a server from before the lock.

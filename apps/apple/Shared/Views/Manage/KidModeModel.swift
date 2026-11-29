@@ -20,18 +20,26 @@ enum KidModeText {
     static func status(_ now: KidsNow?) -> String {
         guard let now else { return "Kids viewer" }
         if now.at.waiting { return "Asking…" }
-        let mode: String =
-            switch now.at.mode {
-            case .everything: "Everything"
-            case .ask: "Ask first"
-            case .listening: "Only listening"
-            case .nothing, .unknown: "Resting"
-            }
+        let mode = modeName(now)
+        // A countdown waits: "Everything · turning off at 14:05". Live views count it down instead.
+        if let countdown = now.countdown {
+            return "\(mode) · turning off at \(Date(millisecondsSince1970: countdown.endsAt).formatted(date: .omitted, time: .shortened))"
+        }
         guard let until = now.until else { return mode }
         let end = Date(millisecondsSince1970: until)
         let parts = Calendar.current.dateComponents([.hour, .minute], from: end)
         if parts.hour == 0, parts.minute == 0 { return "\(mode) · until midnight" }
         return "\(mode) · until \(end.formatted(date: .omitted, time: .shortened))"
+    }
+
+    /// "Everything", "Only listening", "Resting".
+    static func modeName(_ now: KidsNow?) -> String {
+        switch now?.at.mode {
+        case .everything: "Everything"
+        case .ask: "Ask first"
+        case .listening: "Only listening"
+        case .nothing, .unknown, nil: "Resting"
+        }
     }
 
     /// The mode buttons, in the order of the sheet.
@@ -62,6 +70,10 @@ struct KidModePort {
     var override: @MainActor (KidsMode, KidsLength?) async throws -> KidsPlanView
     var endOverride: @MainActor () async throws -> KidsPlanView
     var setPlan: @MainActor (KidsPlan) async throws -> KidsPlanView
+    /// "Turn off in 5 minutes": seconds to zero, and how long it then stays off.
+    var countdown: @MainActor (Int, KidsLength?) async throws -> KidsPlanView = { _, _ in throw CancellationError() }
+    var cancelCountdown: @MainActor () async throws -> KidsPlanView = { throw CancellationError() }
+    var finishCountdown: @MainActor () async throws -> KidsPlanView = { throw CancellationError() }
 
     @MainActor
     static func live(app: AppModel, profileID: String) -> KidModePort {
@@ -70,7 +82,12 @@ struct KidModePort {
             plan: { try await app.asManager { try await $0.kidsPlan(profileID: profileID) } },
             override: { mode, length in try await app.asManager { try await $0.setKidsOverride(mode, length: length, profileID: profileID) } },
             endOverride: { try await app.asManager { try await $0.endKidsOverride(profileID: profileID) } },
-            setPlan: { plan in try await app.asManager { try await $0.setKidsPlan(plan, profileID: profileID) } })
+            setPlan: { plan in try await app.asManager { try await $0.setKidsPlan(plan, profileID: profileID) } },
+            countdown: { seconds, length in
+                try await app.asManager { try await $0.setKidsCountdown(seconds: seconds, length: length, profileID: profileID) }
+            },
+            cancelCountdown: { try await app.asManager { try await $0.cancelKidsCountdown(profileID: profileID) } },
+            finishCountdown: { try await app.asManager { try await $0.finishKidsCountdown(profileID: profileID) } })
     }
 }
 
@@ -184,6 +201,44 @@ final class KidModeModel {
             }
         }
         if problem == nil { lastSet = mode }
+    }
+
+    // MARK: Turn off with countdown
+
+    /// The countdown that runs for this child, if any.
+    var countdown: KidsOffCountdown? { now?.countdown }
+
+    /// The minutes the chips of the countdown hold; five is the default.
+    var countdownMinutes = KidsTurnOffText.defaultMinutes
+    /// "Other…": the grown-up chose their own number of minutes.
+    var isCustomCountdown = false
+
+    /// Turns Lobby off after `minutes`, for the chosen length (until the next switch, unless changed;
+    /// until tonight where the plan does not switch again).
+    func turnOff(inMinutes minutes: Int) async {
+        guard guarded() else { return }
+        await act {
+            do {
+                return try await self.port.countdown(minutes * 60, self.resolvedLength)
+            } catch LobbyError.conflict where self.length == .nextSwitch {
+                self.knowsNoNextSwitch = true
+                return try await self.port.countdown(minutes * 60, .until(Self.endOfDay(self.clock())))
+            }
+        }
+        if problem == nil { lastSet = .nothing }
+    }
+
+    /// Takes the countdown back: Lobby stays as it is.
+    func cancelCountdown() async {
+        guard guarded() else { return }
+        await act { try await self.port.cancelCountdown() }
+    }
+
+    /// "Now": turns off at once, for as long as the countdown said.
+    func turnOffNow() async {
+        guard guarded() else { return }
+        await act { try await self.port.finishCountdown() }
+        if problem == nil { lastSet = .nothing }
     }
 
     func backToSchedule() async {

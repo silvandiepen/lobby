@@ -11,17 +11,20 @@ public struct KidsPlanContext: Sendable {
     /// Seconds of video watched on a local day ("YYYY-MM-DD").
     public var videoSeconds: @Sendable (String) -> Double
     public var override: KidsOverride?
+    /// A switch to Nothing that is due, or holds.
+    public var countdown: KidsOffCountdown?
     public var grants: [KidsGrant]
 
     public init(
         timeZone: TimeZone, away: Bool, place: KidsPlaceReport, videoSeconds: @escaping @Sendable (String) -> Double = { _ in 0 },
-        override: KidsOverride? = nil, grants: [KidsGrant] = []
+        override: KidsOverride? = nil, countdown: KidsOffCountdown? = nil, grants: [KidsGrant] = []
     ) {
         self.timeZone = timeZone
         self.away = away
         self.place = place
         self.videoSeconds = videoSeconds
         self.override = override
+        self.countdown = countdown
         self.grants = grants
     }
 }
@@ -82,12 +85,16 @@ public enum KidsPlanResolver {
         var mode: KidsMode
         var reason: KidsReason
         var detail: String?
+        var overrideBeginsAt: Int64?
     }
 
     /// What the plan says at a moment, before any answer.
     static func planMode(_ plan: KidsPlan, _ context: KidsPlanContext, at ms: Int64) -> Source {
+        if let countdown = context.countdown, countdown.endsAt <= ms, countdown.until > ms {
+            return Source(mode: .nothing, reason: .override, overrideBeginsAt: countdown.endsAt)
+        }
         if let override = context.override, override.until > ms {
-            return Source(mode: override.mode, reason: .override)
+            return Source(mode: override.mode, reason: .override, overrideBeginsAt: override.setAt)
         }
         let now = local(context.timeZone, ms)
         var source = Source(mode: plan.defaultMode, reason: .default)
@@ -144,7 +151,7 @@ public enum KidsPlanResolver {
         case .nothing:
             let lifted = running.filter { grant in
                 grant.lifts == true && grant.itemId == nil &&
-                    (source.reason != .override || grant.at >= (context.override?.setAt ?? 0))
+                    (source.overrideBeginsAt.map { grant.at >= $0 } ?? true)
             }.max { ($0.at, $0.until) < ($1.at, $1.until) }
             if let lifted { return granted(lifted) }
             return make(browse: false, video: .none, listening: false)
@@ -198,6 +205,10 @@ public enum KidsPlanResolver {
         }
         for transition in transitions { found.insert(transition.millisecondsSince1970) }
         if let override = context.override { found.insert(override.until) }
+        if let countdown = context.countdown {
+            found.insert(countdown.endsAt)
+            found.insert(countdown.until)
+        }
         for grant in context.grants { found.insert(grant.until) }
         let end = ms + Int64(horizonDays) * day
         return found.filter { $0 > ms && $0 <= end }.sorted()
@@ -225,7 +236,8 @@ public enum KidsPlanResolver {
             KidsNow.ScreenTimeToday(
                 day: today, limitMinutes: screenLimit(plan, weekday: weekday), usedSeconds: context.videoSeconds(today))
         }
-        return KidsNow(at: current, until: until, next: next, screenTime: screenTime)
+        let countdown = context.countdown.flatMap { $0.endsAt > ms ? $0 : nil }
+        return KidsNow(at: current, until: until, next: next, screenTime: screenTime, countdown: countdown)
     }
 
     /// The one of two that allows less.
