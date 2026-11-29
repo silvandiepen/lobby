@@ -781,6 +781,16 @@ Context: "The settings panels are really huge long pages with all kinds of thing
 
 Rejected: keeping the server's sections as pages (General still mixed the name, Play On and history); one Server page with sections folded open (still long, and the review bar would cover all of it); a tab bar of Settings on the Mac (twenty-odd pages do not fit tabs).
 
+## D-072 Play On lists every Apple TV the server can wake, and what plays elsewhere gets a black panel
+
+Context: an iPad showed "Play on TV" only once the Apple TV was on, and what plays on another device was a thin bar.
+
+**A TV that Lobby Server can wake is always wakeable.** The server told a device that a TV could be woken only while the pyatv helper process was up that very second (`WakeService.wakeable` asked the helper). The helper starts with the server, and starts again with a growing wait after a crash or an update of pyatv; for those seconds every linked Apple TV was reported as not wakeable, and the apps showed "Asleep — can't be woken" without a button, which looks like a TV that is not offered. Now `wakeable` means: waking is on and the TV is linked to a Lobby device (D-046). A wake waits up to ten seconds for a helper that is starting, and fails with `wake_unavailable` and the helper's own reason when it does not come. The list of devices already included every target, open or not, for a grown-up's device; that is unchanged. A TV that is not linked to a Lobby device has nothing to play on and is not listed; linking is in Server Settings, Apple TVs.
+
+**The panel.** What another device plays is shown on black, in one place: iPad and Mac get a panel of 340 pt at the trailing edge, *beside* the page (the page gets narrower; nothing is covered or dimmed), which folds into a 68 pt strip with the picture and play and pause (kept per device). iPhone gets a black bar at the foot that opens a sheet with the same body. The body has the title's backdrop, what and where, a draggable bar with elapsed and remaining time, back 10 s, play and pause, forward 30 s, next episode when the device says there is one, sound and subtitles, Watch Here, Stop, and Up Next. All of it is the commands of the live channel, offered only as far as the device says it can (`capabilities`); the rules are `RemotePanelModel`. Use Devices to switch between active players. The panel keeps that selection while the selected device is playing. The iPhone bar and folded panel explain a failed play or pause. No server field was needed.
+
+**Volume** is in the channel (`setVolume`, `volume`) but no Lobby app does it: an app cannot set a television's volume. The panel shows a volume only for a device that both reports one and lists `setVolume`, which none does today.
+
 ## D-073 Music and stories can be for the children
 
 Context: "In the music category we also need a section for kids." The home server has a Music folder (Disney soundtracks) and a Stories folder, and the Add a Folder sheet disabled "For the Children" for music and audiobooks, so neither could be told apart. D-062 let a child hear all music libraries by default; D-025/D-067 let a grown-up choose libraries by hand.
