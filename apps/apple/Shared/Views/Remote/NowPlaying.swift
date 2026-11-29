@@ -13,6 +13,7 @@ extension View {
 
 private struct NowPlayingInset: ViewModifier {
     @Environment(AppModel.self) private var app
+    @State private var shownID: String?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -26,7 +27,8 @@ private struct NowPlayingInset: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let device = app.player == nil ? app.remote.nowPlaying.first : nil
+        let playing = app.player == nil ? app.remote.nowPlaying : []
+        let device = playing.first { usesPanel && $0.id == shownID } ?? playing.first
         // The same views in both layouts, so that the page keeps its place when the panel comes.
         HStack(spacing: 0) {
             content
@@ -39,7 +41,7 @@ private struct NowPlayingInset: ViewModifier {
                     }
                 }
             if usesPanel, let device {
-                RemoteSidePanel(device: device)
+                RemoteSidePanel(device: device, playing: playing, shownID: $shownID)
                     .transition(.move(edge: .trailing))
             }
         }
@@ -98,18 +100,7 @@ struct NowPlayingBar: View {
             .accessibilityHint("Opens the remote")
             .accessibilityIdentifier("nowPlaying.open")
             if device.controllable {
-                let model = RemotePanelModel(device: device, positionMs: 0)
-                Button {
-                    Task { _ = await app.remote.send(model.isPlaying ? .pause : .resume, to: device.id) }
-                } label: {
-                    Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.lobbyIcon)
-                .disabled(!model.canPlayPause)
-                .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
-                .accessibilityIdentifier("nowPlaying.playPause")
+                RemotePlayPause(device: device, identifier: "nowPlaying.playPause")
             }
         }
         .padding(AppTheme.Space.s)
@@ -120,6 +111,56 @@ struct NowPlayingBar: View {
         .sheet(isPresented: $isOpen) {
             RemoteScreen(deviceID: device.id)
         }
+    }
+}
+
+/// The play/pause control shared by the iPhone bar and the folded side panel.
+struct RemotePlayPause: View {
+    let device: ShownDevice
+    let identifier: String
+
+    @Environment(AppModel.self) private var app
+    @State private var problem: String?
+
+    var body: some View {
+        let model = RemotePanelModel(device: device, positionMs: 0)
+        Button {
+            Task {
+                let outcome = await app.remote.send(model.isPlaying ? .pause : .resume, to: device.id)
+                problem = outcome.words(device: app.remote.name(of: device))
+            }
+        } label: {
+            Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                .font(.title3)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.lobbyIcon)
+        .disabled(!model.canPlayPause)
+        .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
+        .accessibilityIdentifier(identifier)
+        .alert("That did not work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
+        }
+    }
+}
+
+/// The device selector shared by the remote sheet and side panel.
+struct RemoteDeviceMenu: View {
+    let playing: [ShownDevice]
+    @Binding var shownID: String?
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Menu {
+            ForEach(playing) { device in
+                Button(app.remote.name(of: device)) { shownID = device.id }
+            }
+        } label: {
+            Label("Devices", systemImage: AppSymbol.television)
+        }
+        .accessibilityIdentifier("nowPlaying.devices")
     }
 }
 
@@ -173,13 +214,7 @@ struct RemoteScreen: View {
         .toolbar {
             if playing.count > 1 {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        ForEach(playing) { one in
-                            Button(remote.name(of: one)) { shownID = one.id }
-                        }
-                    } label: {
-                        Label("Devices", systemImage: AppSymbol.television)
-                    }
+                    RemoteDeviceMenu(playing: playing, shownID: $shownID)
                 }
             }
         }

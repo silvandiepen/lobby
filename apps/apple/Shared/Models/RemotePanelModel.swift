@@ -29,7 +29,7 @@ struct RemotePanelModel: Equatable {
         status = device.player?.status ?? .playing
         durationMs = duration
         self.positionMs = duration.map { min(max(0, positionMs), $0) } ?? max(0, positionMs)
-        let control = device.controllable && state != nil
+        let control = device.controllable && device.player != nil
         canPlayPause = control && device.can(Self.plays(status) ? "pause" : "resume")
         canSeek = control && duration != nil && device.can("seek")
         canSkip = control && device.can("skip")

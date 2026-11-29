@@ -146,7 +146,13 @@ struct EndToEndTests {
         var body: Int?
         while true {
             let began = ContinuousClock.now
-            let more = try await connection.receiveSome(atMost: pieces)
+            let more = try await Deadline.run(.seconds(40)) {
+                try await withTaskCancellationHandler {
+                    try await connection.receiveSome(atMost: pieces)
+                } onCancel: {
+                    connection.cancel()
+                }
+            }
             longest = max(longest, ContinuousClock.now - began)
             all += more.data
             if body == nil, let range = all.range(of: Data("\r\n\r\n".utf8)) {
@@ -238,13 +244,18 @@ struct EndToEndTests {
         let link = link(patience: .seconds(12))
         let (server, client) = try await up(h, paired, identity, link)
         var revoked = false
-        let got = try? await read(client, film.asset) { count in
-            guard count > 2_000_000, !revoked else { return }
-            revoked = true
-            try await h.say("revoke", ["id": paired.id])
+        do {
+            let (got, _) = try await read(client, film.asset) { count in
+                guard count > 2_000_000, !revoked else { return }
+                try await h.say("revoke", ["id": paired.id])
+                revoked = true
+            }
+            #expect(got.count > 2_000_000)
+            #expect(got.count < 40_000_000)
+        } catch {
+            Issue.record("The loopback read did not end at EOF after revocation: \(error)")
         }
         #expect(revoked)
-        #expect((got?.0.count ?? 0) < 40_000_000)
         // And it does not ring again by itself.
         await #expect(throws: DirectError.notAllowed) { try await link.connect() }
         server.stop()
