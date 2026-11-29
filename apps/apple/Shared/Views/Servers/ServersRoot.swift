@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Puts the server in use into the environment, and makes its screens anew when another server
 /// is chosen: nothing of one server stays on screen with the other, and the screens' loops (the
-/// network, the live channel, the downloads) end with their server and start with the next.
+/// network, the downloads) end with their server and start with the next.
 struct ServersRoot<Content: View>: View {
     let servers: ServersModel
     @ViewBuilder var content: () -> Content

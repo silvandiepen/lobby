@@ -256,6 +256,7 @@ final class AppModel {
 
     /// Playing on another device: the household's other devices, and this one for them.
     let remote = RemoteModel()
+    @ObservationIgnored private var liveChannelTask: Task<Void, Never>?
 
     /// When and what the kids viewer in front may do, and the questions children ask the
     /// grown-ups (docs/kids-control.md).
@@ -2101,6 +2102,16 @@ final class AppModel {
 
     // MARK: Playing on another device
 
+    /// Full-screen playback can hide the library view. The channel follows this server's model.
+    func startLiveChannel() {
+        guard liveChannelTask == nil, !isSuspended else { return }
+        liveChannelTask = Task { [remote] in await remote.run() }
+    }
+
+    deinit {
+        liveChannelTask?.cancel()
+    }
+
     /// The connection for the live channel: only to an address that was found to be the server.
     var liveClient: LobbyClient? {
         hasFoundServer && !serverIsOutOfReach && !isSuspended ? client : nil
@@ -2258,6 +2269,7 @@ final class AppModel {
     func suspend() async {
         guard !isSuspended else { return }
         isSuspended = true
+        liveChannelTask?.cancel()
         finding?.cancel()
         artworkKeeping?.cancel()
         if let player {

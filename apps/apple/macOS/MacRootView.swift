@@ -73,7 +73,7 @@ struct MacRootView: View {
         .task { await app.watchRoad() }
         .task { await app.watchWanted() }
         .task { await app.watchDownloads() }
-        .task { await app.remote.run() }
+        .onAppear { app.startLiveChannel() }
         .onChange(of: scenePhase) { _, phase in
             // A Mac app behind another window is still there to play on; only hidden it is not.
             app.remote.isForeground = phase != .background

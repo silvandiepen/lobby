@@ -217,7 +217,9 @@ final class RemoteModel {
     /// to, and opens it again at another address when the app moves there.
     func run() async {
         while !Task.isCancelled {
-            guard let app, let client = app.liveClient, app.phase == .library || app.phase == .chooseProfile else {
+            guard let client = app?.liveClient, let phase = app?.phase,
+                phase == .library || phase == .chooseProfile
+            else {
                 lose(clearing: true)
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
                 continue
