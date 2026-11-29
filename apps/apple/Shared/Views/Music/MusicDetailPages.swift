@@ -67,8 +67,12 @@ struct MusicAlbumView: View {
                             + ["\(album.trackCount) songs", MusicTime.long(album.durationMs)]).joined(separator: " · ")
                     ) {
                         VStack(spacing: AppTheme.Space.m) {
+                            // While this album plays, its Play button is Pause, then Resume.
+                            let isThisAlbum = music.player.isCurrent(album: album.id)
                             PlayButtons(
-                                play: { music.play(album: album) }, shuffle: { music.play(album: album, shuffled: true) })
+                                playTitle: isThisAlbum ? (music.player.isPlaying ? "Pause" : "Resume") : "Play",
+                                playSymbol: isThisAlbum && music.player.isPlaying ? "pause.fill" : AppSymbol.play,
+                                play: { app.togglePlayback(of: album) }, shuffle: { music.play(album: album, shuffled: true) })
                             HStack(spacing: AppTheme.Space.s) {
                                 MusicFavouriteButton(id: album.id, kind: .album)
                                 MusicDownloadButton(collectionID: album.id) { music.download(album) }
@@ -218,9 +222,11 @@ struct MusicBookView: View {
                                 }
                                 .frame(maxWidth: AppTheme.readableWidth)
                             }
-                            PlayButtons(playTitle: begun ? "Resume" : "Play", play: {
-                                if isThisBook { music.player.resume() } else { music.player.play(book: book) }
-                            })
+                            let playing = isThisBook && music.player.isPlaying
+                            PlayButtons(
+                                playTitle: playing ? "Pause" : (begun || isThisBook ? "Resume" : "Play"),
+                                playSymbol: playing ? "pause.fill" : AppSymbol.play,
+                                play: { app.togglePlayback(of: book) })
                             StoryFilmLink(book: book)
                             HStack(spacing: AppTheme.Space.s) {
                                 MusicFavouriteButton(id: book.id, kind: .book)

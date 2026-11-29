@@ -246,6 +246,58 @@ struct MusicRealServerTests {
         #expect(abs((player.bookPositionMs ?? 0) - kept) < 2_000)
     }
 
+    @Test func playingFromAPageStaysOnThePageAndOnlyTheMiniPlayerOpensTheFullOne() async throws {
+        let test = try TestApp()
+        let folder = FileManager.default.temporaryDirectory.appending(path: "music-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = try await pairedApp(test, musicDirectory: folder)
+        let music = app.music
+        let player = music.player
+        defer { player.stop() }
+
+        let harbour = try #require(music.catalogue.sortedAlbums.first { $0.title == "Harbour Lights" })
+        // Nothing plays: the mini player's tap has nothing to open.
+        app.openPlayer()
+        #expect(!player.showsNowPlaying)
+
+        // Play on an album's page: it sounds, the page knows it, and no player opens.
+        app.togglePlayback(of: harbour)
+        try await until("the album plays") { player.isPlaying && !player.isLoading }
+        #expect(player.isActive)
+        #expect(!player.showsNowPlaying)
+        #expect(player.isCurrent(album: harbour.id))
+        let other = try #require(music.catalogue.sortedAlbums.first { $0.id != harbour.id })
+        #expect(!player.isCurrent(album: other.id))
+
+        // The same button pauses, then resumes it.
+        app.togglePlayback(of: harbour)
+        #expect(!player.isPlaying)
+        #expect(player.isCurrent(album: harbour.id))
+        app.togglePlayback(of: harbour)
+        #expect(player.isPlaying)
+        #expect(!player.showsNowPlaying)
+
+        // Only the mini player's tap opens the full player.
+        app.openPlayer()
+        #expect(player.showsNowPlaying)
+        player.showsNowPlaying = false
+
+        // A story: the same.
+        let book = try #require(music.catalogue.sortedBooks.first)
+        app.listen(to: book)
+        try await until("the story plays") { player.isPlaying && !player.isLoading && player.isCurrent(book: book) }
+        #expect(!player.showsNowPlaying)
+        #expect(!player.isCurrent(album: harbour.id))
+        app.togglePlayback(of: book)
+        #expect(!player.isPlaying)
+        #expect(player.isCurrent(book: book))
+        #expect(!player.showsNowPlaying)
+
+        // A television asks for the full player at once.
+        app.listen(to: book, opensPlayer: true)
+        #expect(player.showsNowPlaying)
+    }
+
     @Test func favouritesAndPlaylistsAreTheViewersOnEveryDevice() async throws {
         let test = try TestApp()
         let folder = FileManager.default.temporaryDirectory.appending(path: "music-\(UUID().uuidString)")
