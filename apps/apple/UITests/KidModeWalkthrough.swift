@@ -85,6 +85,7 @@ final class KidModeWalkthrough: LobbyUITestCase {
         waitFor(status("kidMode.status", contains: "Resting"), "The applied mode")
         try save("3-sheet-set", plan)
         element("kidMode.length.Until…").tap()
+        waitFor(element("kidMode.until"), "The end time picker")
         try save("4-sheet-until", plan)
         element("kidMode.done").tap()
         waitFor(status("kidsNow.Tig", contains: "Resting"), "The updated kids row")
