@@ -71,6 +71,7 @@ final class KidsTurnOffTimer {
     /// Looks at the countdown that runs, and waits for its end. Called whenever what the child may
     /// do is heard again.
     func follow(_ app: AppModel) {
+        if let trustedTime = app.kidsControl.offlineTrustedTimeMs { note(serverTime: trustedTime) }
         let viewerID = app.countdownViewerID
         let countdown = viewerID == nil ? nil : app.kidsControl.now?.countdown
         // The same one again: it is already being waited for, and its fade must not start over.
