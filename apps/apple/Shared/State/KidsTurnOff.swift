@@ -39,6 +39,7 @@ final class KidsTurnOffTimer {
     @ObservationIgnored private var offsetMs: Double?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var following: KidsOffCountdown?
+    @ObservationIgnored private var followingViewerID: String?
     /// How long the sound fades before zero.
     nonisolated static let fadeSeconds: Double = 2
 
@@ -70,17 +71,19 @@ final class KidsTurnOffTimer {
     /// Looks at the countdown that runs, and waits for its end. Called whenever what the child may
     /// do is heard again.
     func follow(_ app: AppModel) {
-        let countdown = app.isKidsMode ? app.kidsControl.now?.countdown : nil
+        let viewerID = app.countdownViewerID
+        let countdown = viewerID == nil ? nil : app.kidsControl.now?.countdown
         // The same one again: it is already being waited for, and its fade must not start over.
-        if countdown == following, task != nil { return }
+        if countdown == following, viewerID == followingViewerID, task != nil { return }
         task?.cancel()
         task = nil
         following = countdown
-        guard let countdown else { return }
+        followingViewerID = viewerID
+        guard let countdown, let viewerID else { return }
         task = Task { [weak self, weak app] in
             var faded = false
             while !Task.isCancelled {
-                guard let self, let app else { return }
+                guard let self, let app, app.countdownViewerID == viewerID else { return }
                 let left = self.left(countdown, other: app.remote.serverNowMs)
                 if left <= 0 { break }
                 if left <= Self.fadeSeconds, !faded {
@@ -91,7 +94,7 @@ final class KidsTurnOffTimer {
                 let wait = left > Self.fadeSeconds + 1 ? min(1, left - Self.fadeSeconds) : 0.1
                 do { try await Task.sleep(for: .seconds(wait)) } catch { return }
             }
-            guard !Task.isCancelled, let app else { return }
+            guard !Task.isCancelled, let app, app.countdownViewerID == viewerID else { return }
             await app.kidsTurnOffDue(countdown)
         }
     }
@@ -100,6 +103,7 @@ final class KidsTurnOffTimer {
         task?.cancel()
         task = nil
         following = nil
+        followingViewerID = nil
     }
 
     /// The last seconds: what plays goes quiet, so that zero is a calm end and not a cut.
@@ -119,12 +123,17 @@ final class KidsTurnOffTimer {
             }
         }
         await sound
-        film?.pause()
+        if !Task.isCancelled { film?.pause() }
         film?.volume = filmVolume
     }
 }
 
 extension AppModel {
+    var countdownViewerID: String? {
+        guard isKidsMode else { return nil }
+        return device?.kidsProfileId ?? activeProfile?.id
+    }
+
     /// Zero: Lobby rests, as the server says the same moment. Without waiting for it, so that a
     /// slow network or no network does not keep the child going.
     func kidsTurnOffDue(_ countdown: KidsOffCountdown) async {

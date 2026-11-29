@@ -850,13 +850,15 @@ final class AppModel {
             if !isKidsMode { return kidsGlances[profileID] = now }
             guard isKidsMode, profileID == (device?.kidsProfileId ?? activeProfile?.id) else { return }
             let before = kidsControl.screen
+            let countdownChanged = kidsControl.now?.countdown != now.countdown
             if let servedAt = now.servedAt { kidsTurnOff.note(serverTime: servedAt) }
             kidsControl.heard(now)
             await kidsModeChanged()
-            if kidsControl.heard(lock: lock) {
-                await applyKidsLock()
-                // The signed copy says it too, for when the device is offline after a restart.
-                if let client = liveClient { await refreshKidsControl(using: client) }
+            let lockChanged = kidsControl.heard(lock: lock)
+            if lockChanged { await applyKidsLock() }
+            // Keep the signed offline copy in step with the switch or countdown.
+            if lockChanged || (countdownChanged && isBoundToKids), let client = liveClient {
+                await refreshKidsControl(using: client)
             }
             // Films come back: fetch what there is.
             if !before.showsFilms, kidsControl.screen.showsFilms { await refresh() }
@@ -1581,7 +1583,10 @@ final class AppModel {
         guard !isBoundToKids, phase == .chooseProfile || !showsKidsScreens else { return }
         // As it is now: what was on screen may be from before a change.
         let profile = profiles.first { $0.id == profile.id } ?? profile
-        if activeProfile?.id != profile.id { startAtTheTop() }
+        if activeProfile?.id != profile.id {
+            kidsTurnOff.stop()
+            startAtTheTop()
+        }
         activeProfile = profile
         environment.preferences.activeProfileID = profile.id
         // The server keeps some things to the viewer in front: it hears of the switch at once.
@@ -2241,6 +2246,7 @@ final class AppModel {
     func suspend() async {
         guard !isSuspended else { return }
         isSuspended = true
+        kidsTurnOff.stop()
         finding?.cancel()
         artworkKeeping?.cancel()
         if let player {
