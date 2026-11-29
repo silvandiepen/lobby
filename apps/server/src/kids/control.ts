@@ -11,6 +11,7 @@ import type { Database } from "../db/database.ts";
 import { managesHousehold } from "../auth/devices.ts";
 import { kidsLimits } from "./limits.ts";
 import {
+  effectiveMode,
   localDay,
   NO_PLAN,
   nextSwitch,
@@ -559,7 +560,7 @@ export class KidsControl {
       .filter((one) => one.kidsProfileId === profileId && one.revokedAt === null);
     const states = bound.map((one) => this.state(profileId, one.id, this.isAway(one.id)));
     if (states.length === 0) return this.state(profileId, null, false);
-    return states.reduce((a, b) => (rank(b.mode) > rank(a.mode) ? b : a));
+    return states.reduce((a, b) => (rank(effectiveMode(b)) > rank(effectiveMode(a)) ? b : a));
   }
 
   // ---- Grown-ups ----

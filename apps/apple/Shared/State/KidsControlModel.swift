@@ -247,7 +247,7 @@ final class KidsControlModel {
     /// Seconds to the next switch that allows less, in its last five minutes; nil otherwise.
     func countdown(at date: Date) -> TimeInterval? {
         guard let now, let until = now.until, let next = now.next,
-            next.mode.strictness > now.at.mode.strictness || next.isResting && !now.at.isResting
+            next.effectiveMode.strictness > now.at.effectiveMode.strictness || next.isResting && !now.at.isResting
         else { return nil }
         let left = Date(millisecondsSince1970: until).timeIntervalSince(date)
         return left > 0 && left <= Self.countdown ? left : nil

@@ -390,7 +390,7 @@ struct KidsWeekGrid: View {
 /// The glance on the viewer list and the page's first line.
 enum KidsGlance {
     static func line(_ now: KidsNow) -> String {
-        let mode = now.at.waiting ? "Waiting for an answer" : KidsModeText.name(now.at.mode)
+        let mode = now.at.waiting ? "Waiting for an answer" : KidsModeText.name(now.at.effectiveMode)
         guard let until = now.until else { return "Now: \(mode)" }
         return "Now: \(mode) until \(Date(millisecondsSince1970: until).formatted(date: .omitted, time: .shortened))"
     }

@@ -791,6 +791,36 @@ describe("Asking from rest", () => {
     expect(await reach()).toEqual({ library: 403, play: 403, music: 403 });
   });
 
+  it("uses the stricter device's effective access for the grown-up's glance", async () => {
+    await setPlan({
+      defaultMode: "listening",
+      places: [
+        {
+          id: "school",
+          name: "School",
+          latitude: 52.37,
+          longitude: 4.89,
+          radiusMeters: 300,
+          mode: "nothing",
+        },
+      ],
+    });
+    expect(
+      (await call(admin.token, "PATCH", `/v1/devices/${tv.id}`, { kidsProfileId: kid })).status,
+    ).toBe(200);
+    expect(
+      (await call(tablet.token, "PUT", "/v1/me/kids/place", { state: "inside", placeId: "school" }))
+        .status,
+    ).toBe(200);
+    const asked = await ask();
+    expect(asked.status).toBe(201);
+    expect((await answer(asked.body.request.id, { answer: "watch", minutes: 30 })).status).toBe(
+      200,
+    );
+    expect(control.state(kid, tablet.id, false)).toMatchObject({ mode: "nothing", video: "all" });
+    expect(control.glance(kid)).toMatchObject({ mode: "listening", video: "none" });
+  });
+
   it("lets Listen lift only the music, and falls back to an hour when nothing switches", async () => {
     await setPlan({ defaultMode: "nothing" });
     const { id } = (await ask()).body.request;

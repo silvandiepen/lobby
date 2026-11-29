@@ -193,6 +193,13 @@ export interface ModeAt {
   grantId: string | null;
 }
 
+/** The access granted when an answer lifts a resting plan. */
+export function effectiveMode(state: ModeAt): Mode {
+  if (state.mode !== "nothing" || state.grantId === null) return state.mode;
+  if (state.video === "all") return "everything";
+  return state.listening ? "listening" : "nothing";
+}
+
 export interface ModeNow extends ModeAt {
   /** When this changes by the clock; null: not within a week. */
   until: number | null;
