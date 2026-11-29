@@ -348,13 +348,15 @@ private struct KidsContinueCard: View {
 /// White, with a play sign.
 struct KidsPlayCircle: View {
     var size: CGFloat
+    /// The sound of it plays now: the circle pauses it.
+    var isPlaying = false
 
     var body: some View {
-        Image(systemName: AppSymbol.play)
+        Image(systemName: isPlaying ? "pause.fill" : AppSymbol.play)
             .font(.system(size: size * 0.38, weight: .bold))
             .foregroundStyle(KidsTheme.onPlay)
             // A triangle's middle is left of its box's.
-            .offset(x: size * 0.04)
+            .offset(x: isPlaying ? 0 : size * 0.04)
             .frame(width: size, height: size)
             .background(KidsTheme.play, in: Circle())
             .accessibilityHidden(true)

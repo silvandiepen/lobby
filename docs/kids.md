@@ -331,14 +331,15 @@ household's audiobooks are **Stories** in the apps (D-067).
   covers with their names and how far the child is, then Music, whose albums play at once
   (`KidsStoriesViews.swift`, `tvOS/Views/TVStoriesViews.swift`).
 - **A story's page:** the cover large, the title, who reads it and how long it is, how much is
-  left, one **Play**, **Resume** or **Play again**, **Say it**, and **Watch the film** when the
+  left, one **Play**, **Resume** or **Play again**, **Pause** while it is playing on iPhone, iPad or Mac, **Say it**, and **Watch the film** when the
   library has a film of the same name that the child may see and the screens show films now. A
   film's page has **Listen to the story** the other way, while the child may listen.
-- **The player** opens over everything when something starts: the cover, the title, "Read by …", a
-  thick bar of how far, back 15 seconds, a big play and pause, forward 30 seconds (previous and
-  next for music), and the moon: stop **when the story ends**, **in 15 minutes**, **in 30 minutes**,
-  or **keep playing**. No scrubber, speed or queue to touch by mistake. While something plays, a
-  bar over the kids tabs shows it, with play and pause.
+- **The player.** On iPhone, iPad and Mac, listening starts on the current page. The listening bar
+  shows what is playing and offers Play or Pause. Tap the bar to open the full player, including
+  its sleep timer. On Apple TV the full player opens as soon as listening starts. It shows the
+  cover, the title, "Read by …", how far the child has listened, and controls for play, pause, back
+  15 seconds and forward 30 seconds (previous and next for music). Use the moon to stop **when the
+  story ends**, **in 15 minutes**, **in 30 minutes**, or **keep playing**.
 - **The child's own place in each story** is kept, as a grown-up's is (`/v1/music/profiles/{id}/
   progress` of the child's own viewer), so it resumes on every device.
 - **Which music a child hears** (D-073). A music or audiobook folder can be marked **For the

@@ -112,6 +112,11 @@ final class StoriesWalkthrough: LobbyUITestCase {
             if tapIfThere(element("kids.story.\(plan.story)")) {
                 try await save("kid-story", plan)
                 if tapIfThere(app.buttons["kids.story.play"]) {
+                    // It plays where the child is: the bar is there, the player is not.
+                    waitFor(element("kids.nowPlaying"), "The kids bar")
+                    XCTAssertFalse(element("kids.player").exists, "Playing a story must not open the player.")
+                    try await save("kid-story-playing-in-place", plan, wait: 2)
+                    element("kids.nowPlaying").tap()
                     waitFor(element("kids.player"), "The kids player")
                     try await save("kid-player", plan, wait: 3)
                     app.buttons["kids.player.sleep"].tap()

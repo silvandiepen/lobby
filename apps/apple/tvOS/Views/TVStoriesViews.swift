@@ -36,7 +36,7 @@ struct TVKidsStories: View {
                     TVShelf(title: "Keep listening") {
                         ForEach(begun) { book in
                             Button {
-                                app.listen(to: book)
+                                app.listen(to: book, opensPlayer: true)
                             } label: {
                                 TVStoryCover(title: book.title, coverID: book.coverId, fraction: app.storyPlace(book).fraction, plays: true)
                             }
@@ -62,7 +62,7 @@ struct TVKidsStories: View {
                     section("Music") {
                         ForEach(albums) { album in
                             Button {
-                                app.listen(to: album)
+                                app.listen(to: album, opensPlayer: true)
                             } label: {
                                 TVStoryCover(title: album.title, coverID: album.coverId, fraction: nil, plays: true)
                             }
@@ -161,7 +161,7 @@ struct TVKidsStory: View {
                         Text("\(MusicTime.long(left)) left").font(.headline)
                     }
                     Button {
-                        app.listen(to: book)
+                        app.listen(to: book, opensPlayer: true)
                     } label: {
                         Label(place.label, systemImage: AppSymbol.play).frame(minWidth: 300)
                     }
@@ -180,7 +180,7 @@ struct TVKidsStory: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .artworkBackground(book.coverId.map(Artwork.musicCover), kids: true)
             .defaultFocus($playIsFocused, true)
-            .onPlayPauseCommand { app.listen(to: book) }
+            .onPlayPauseCommand { app.listen(to: book, opensPlayer: true) }
         } else {
             TVDeadEnd(title: "Nothing here right now", symbol: AppSymbol.stories, text: "")
         }
