@@ -2429,7 +2429,7 @@ Works like `GET /v1/library`: everything at first, then what changed. `limit` co
 ```ts
 {
   artists: Artist[]; albums: Album[]; tracks: Track[]; books: Book[];
-  /** Ids of any kind that are gone. */
+  /** Ids of any kind deleted or outside the current viewer's music scope. */
   removed: string[];
   cursor: string; more: boolean; reset: boolean;
 }

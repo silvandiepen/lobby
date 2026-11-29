@@ -22,7 +22,7 @@ import { RemoteHub, WakeService } from "../src/remote/index.ts";
 import type { Player } from "../src/remote/messages.ts";
 import { makeAudio } from "./support/audio.ts";
 import { makeTempDir, makeVideo, removeDir } from "./support/media.ts";
-import { cpSync } from "node:fs";
+import { cpSync, renameSync } from "node:fs";
 
 /** Tuesday 2026-11-24, 16:00 in Amsterdam. */
 const TUESDAY_4PM = Date.parse("2026-11-24T15:00:00Z");
@@ -1063,6 +1063,33 @@ describe("the grown-ups' answers", () => {
       const restored = await library(empty.cursor);
       expect(restored.reset).toBe(true);
       expect(restored.tracks).toHaveLength(2);
+    });
+
+    it("removes a previously synced track that moves out of the child's music folders", async () => {
+      markLittle(true);
+      const track = trackOf("Little");
+      interface Page {
+        tracks: { id: string }[];
+        removed: string[];
+        cursor: string;
+        reset: boolean;
+      }
+      const all = await call<Page>(tablet.token, "GET", "/v1/music/library");
+      expect(all.body.tracks.map((one) => one.id)).toContain(track);
+
+      renameSync(join(dir, "Little/Tiny Band/Lullabies/1.flac"), join(dir, "Music/Moved.flac"));
+      await music.scanner.scanAll();
+      await music.scanner.processQueue();
+      const grownUp = await call<Page>(admin.token, "GET", "/v1/music/library");
+      expect(grownUp.body.tracks.map((one) => one.id)).toContain(track);
+      const changed = await call<Page>(
+        tablet.token,
+        "GET",
+        `/v1/music/library?cursor=${encodeURIComponent(all.body.cursor)}`,
+      );
+      expect(changed.body.reset).toBe(false);
+      expect(changed.body.tracks.map((one) => one.id)).not.toContain(track);
+      expect(changed.body.removed).toContain(track);
     });
 
     it("goes back to everything when the mark is taken away", async () => {
