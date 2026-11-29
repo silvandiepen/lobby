@@ -182,6 +182,12 @@ import Testing
         #expect(end > Date(timeIntervalSince1970: 1_800_000_000) && end.timeIntervalSince1970 - 1_800_000_000 <= 86_400)
     }
 
+    @Test func aSwitchBeyondTheServerLimitUsesTonight() {
+        let model = model(Server(), now: Self.now(.everything, until: 1_800_086_400_001))
+        #expect(!model.hasNextSwitch)
+        #expect(model.length == .tonight)
+    }
+
     @Test func aNextSwitchKeepsTheDefault() {
         let model = model(Server(), now: Self.now(.everything, until: 1_800_003_600_000))
         #expect(model.hasNextSwitch && model.length == .nextSwitch)

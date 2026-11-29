@@ -77,7 +77,7 @@ struct KidModeSheet: View {
             .padding(AppTheme.Space.l)
             .frame(maxWidth: .infinity)
         }
-        .disabled(!model.canSet)
+        .disabled(!model.canSet || model.isBusy)
         .animation(.default, value: model.hasOverride)
     }
 
