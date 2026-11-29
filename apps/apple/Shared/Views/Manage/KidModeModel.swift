@@ -162,14 +162,19 @@ final class KidModeModel {
 
     /// The length as the server takes it. A time that has passed today means that time tomorrow.
     var resolvedLength: KidsLength {
-        switch length {
+        let now = clock()
+        return switch length {
         case .halfHour: .minutes(30)
         case .hour: .minutes(60)
         case .twoHours: .minutes(120)
         case .nextSwitch: .nextSwitch
-        case .tonight: .until(Self.endOfDay(clock()))
-        case .untilTime: .until(Self.next(time: untilTime, after: clock()))
+        case .tonight: Self.boundedLength(ending: Self.endOfDay(now), after: now)
+        case .untilTime: Self.boundedLength(ending: Self.next(time: untilTime, after: now), after: now)
         }
+    }
+
+    static func boundedLength(ending end: Date, after now: Date) -> KidsLength {
+        end.timeIntervalSince(now) > 86_400 ? .minutes(1_440) : .until(end)
     }
 
     /// Local midnight that ends the day of `date`.
@@ -191,7 +196,8 @@ final class KidModeModel {
             } catch LobbyError.conflict where self.length == .nextSwitch {
                 // No switch fits in the override window. Keep the app's default of tonight.
                 self.knowsNoNextSwitch = true
-                return try await self.port.override(mode, .until(Self.endOfDay(self.clock())))
+                let now = self.clock()
+                return try await self.port.override(mode, Self.boundedLength(ending: Self.endOfDay(now), after: now))
             }
         }
         if problem == nil { lastSet = mode }

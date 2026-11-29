@@ -152,6 +152,15 @@ import Testing
         #expect(KidModeModel.next(time: later, after: noon, calendar: calendar).timeIntervalSince(noon) == 2 * 3600)
     }
 
+    @Test func aTwentyFiveHourDayUsesTheLongestSupportedDuration() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
+        let early = calendar.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 0, minute: 15))!
+        let midnight = KidModeModel.endOfDay(early, calendar: calendar)
+        #expect(midnight.timeIntervalSince(early) == (24 * 60 + 45) * 60)
+        #expect(KidModeModel.boundedLength(ending: midnight, after: early) == .minutes(1_440))
+    }
+
     @Test func untilATimeSendsADate() async {
         let server = Server()
         let model = model(server)
