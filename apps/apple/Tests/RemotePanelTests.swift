@@ -32,7 +32,7 @@ struct RemotePanelTests {
         #expect(panel.remainingText == "-45:00")
         let long = model(tv(duration: 7_500_000), at: 3_723_000)
         #expect(long.elapsedText == "1:02:03")
-        #expect(long.remainingText == "-1:01:57")
+        #expect(long.remainingText == "-1:02:57")
     }
 
     @Test func thePlaceStaysInsideTheFilm() {
@@ -80,6 +80,16 @@ struct RemotePanelTests {
         // What a child may not control is not offered at all.
         let locked = model(tv(next: "episode-2", controllable: false))
         #expect(!locked.canPlayPause && !locked.canSeek && !locked.canSkip && !locked.canNext && !locked.canStop)
+    }
+
+    @Test func aRedactedPlayerKeepsControlsThatDoNotNeedMetadata() {
+        var device = tv()
+        device.player = .redacted(status: .playing)
+        let redacted = model(device)
+        #expect(redacted.canPlayPause && redacted.canSkip && redacted.canStop)
+        #expect(!redacted.canSeek && !redacted.canNext)
+        device.controllable = false
+        #expect(!model(device).canPlayPause && !model(device).canStop)
     }
 
     @Test func volumeOnlyShowsWhenTheDeviceTakesIt() {

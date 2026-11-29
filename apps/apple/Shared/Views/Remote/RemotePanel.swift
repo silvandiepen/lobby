@@ -37,6 +37,9 @@ struct RemotePanelBody: View {
                 if device.controllable {
                     secondary(state)
                 }
+            } else if device.controllable, device.player != nil {
+                transport(RemotePanelModel(device: device, positionMs: 0))
+                if device.can("stop") { stopButton }
             } else {
                 Text("This cannot be controlled from here.")
                     .font(.footnote)
@@ -246,16 +249,20 @@ struct RemotePanelBody: View {
                 .accessibilityIdentifier("remote.watchHere")
             }
             if device.can("stop") {
-                Button {
-                    Task { await run(.stop) }
-                } label: {
-                    chip("Stop", "stop.fill")
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("remote.stop")
+                stopButton
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var stopButton: some View {
+        Button {
+            Task { await run(.stop) }
+        } label: {
+            chip("Stop", "stop.fill")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("remote.stop")
     }
 
     private func chip(_ title: String, _ symbol: String) -> some View {
