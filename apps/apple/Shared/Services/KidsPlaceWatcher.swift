@@ -92,6 +92,7 @@ final class KidsPlaceWatcher {
 
     #if os(iOS) || os(macOS)
     private func run(_ places: [KidsPlace], report: Report) async {
+        guard !Task.isCancelled else { return }
         let allowed = Self.isAllowed(manager.authorizationStatus, servicesOn: CLLocationManager.locationServicesEnabled())
         guard allowed else {
             await report(.unknown)
@@ -149,6 +150,7 @@ final class PlaceFollower: NSObject, CLLocationManagerDelegate {
 
     let events: AsyncStream<Event>
     private let continuation: AsyncStream<Event>.Continuation
+    private nonisolated let regionPrefix: String
     private let manager = CLLocationManager()
     private let regions: [CLCircularRegion]
     private var started = false
@@ -159,13 +161,14 @@ final class PlaceFollower: NSObject, CLLocationManagerDelegate {
         self.continuation = continuation
         // Region identifiers are the app's, not the manager's: this watch's own, so a watch that
         // ends late cannot stop the next one's regions.
-        let token = UUID().uuidString
+        let regionPrefix = "\(Self.prefix)\(UUID().uuidString)/"
+        self.regionPrefix = regionPrefix
         let limit = manager.maximumRegionMonitoringDistance
         regions = places.prefix(Self.maxRegions).compactMap { place in
             let center = CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
             guard CLLocationCoordinate2DIsValid(center), place.radiusMeters > 0 else { return nil }
             let radius = limit > 0 ? min(place.radiusMeters, limit) : place.radiusMeters
-            let region = CLCircularRegion(center: center, radius: radius, identifier: "\(Self.prefix)\(token)/\(place.id)")
+            let region = CLCircularRegion(center: center, radius: radius, identifier: regionPrefix + place.id)
             region.notifyOnEntry = true
             region.notifyOnExit = true
             return region
@@ -198,31 +201,30 @@ final class PlaceFollower: NSObject, CLLocationManagerDelegate {
         continuation.finish()
     }
 
-    /// The place's id out of a region's identifier.
-    nonisolated private static func placeID(of region: CLRegion) -> String? {
-        guard region.identifier.hasPrefix(prefix) else { return nil }
-        let rest = region.identifier.dropFirst(prefix.count)
-        return rest.firstIndex(of: "/").map { String(rest[rest.index(after: $0)...]) }
+    /// Core Location delivers app-wide region events to each location manager.
+    nonisolated private func placeID(of region: CLRegion) -> String? {
+        guard region.identifier.hasPrefix(regionPrefix) else { return nil }
+        return String(region.identifier.dropFirst(regionPrefix.count))
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didDetermineState state: CLRegionState, for region: CLRegion) {
-        guard let id = Self.placeID(of: region) else { return }
+        guard let id = placeID(of: region) else { return }
         let mapped: State = state == .inside ? .inside : state == .outside ? .outside : .unknown
         continuation.yield(Event(placeID: id, state: mapped))
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
-        guard let id = Self.placeID(of: region) else { return }
+        guard let id = placeID(of: region) else { return }
         continuation.yield(Event(placeID: id, state: .inside))
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
-        guard let id = Self.placeID(of: region) else { return }
+        guard let id = placeID(of: region) else { return }
         continuation.yield(Event(placeID: id, state: .outside))
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: any Error) {
-        guard let region, let id = Self.placeID(of: region) else { return }
+        guard let region, let id = placeID(of: region) else { return }
         continuation.yield(Event(placeID: id, state: .unknown))
     }
 }
