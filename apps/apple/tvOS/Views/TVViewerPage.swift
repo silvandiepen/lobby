@@ -149,6 +149,10 @@ struct TVViewerPage: View {
                         TVWorkingLabel(title: "Check for Updates", symbol: AppSymbol.update, isWorking: app.updates.state == .checking)
                     }
                     .accessibilityIdentifier("viewer.checkForUpdates")
+                    Toggle(
+                        "Seasonal Shelves",
+                        isOn: Binding(get: { app.showsSeasonalShelves }, set: { app.showsSeasonalShelves = $0 }))
+                        .accessibilityIdentifier("viewer.seasonalShelves")
                     Toggle("Suggest Updates", isOn: Binding(get: { app.updates.suggestsUpdates }, set: { app.updates.suggestsUpdates = $0 }))
                         .accessibilityIdentifier("viewer.suggestsUpdates")
                     if let page = app.updates.storePage {

@@ -25,10 +25,18 @@ struct BrowseView<Choices: View>: View {
     private var isCompact: Bool { sizeClass != .regular }
 
     var body: some View {
-        let page = app.page(scope)
+        if scope == .home {
+            TimelineView(.everyMinute) { browse(at: $0.date) }
+        } else {
+            browse(at: nil)
+        }
+    }
+
+    private func browse(at date: Date?) -> some View {
+        let page = app.page(scope, at: date)
         let chosen = section.flatMap { id in page.sections.contains { $0.id == id } ? id : nil }
         let shown = chosen.map { app.page(scope, section: $0) } ?? page
-        GeometryReader { proxy in
+        return GeometryReader { proxy in
             let inset = proxy.safeAreaInsets.top
             let height = page.banner.isEmpty
                 ? 0 : BannerView.height(in: proxy.size, topInset: inset, isCompact: isCompact)
@@ -312,6 +320,7 @@ extension BrowseScope {
         case .home: "home"
         case .movies: "movies"
         case .series: "series"
+        case .seasonal(let collection): "seasonal:\(collection.rawValue)"
         case .category(let id): "category:\(id)"
         case .group(let id): "group:\(id)"
         }
@@ -320,7 +329,7 @@ extension BrowseScope {
     /// What every title of the page has in common.
     var fixedFilters: Set<TitleFilterPart> {
         switch self {
-        case .movies, .series: [.kind]
+        case .movies, .series, .seasonal: [.kind]
         case .category: [.category]
         case .home, .group: []
         }

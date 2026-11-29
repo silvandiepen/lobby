@@ -121,6 +121,8 @@ private struct TVKidsStack<Root: View>: View {
                     TVKidsStory(storyID: story)
                 } else if let category = route.categoryID {
                     TVKidsPage(section: .home, categoryID: category)
+                } else if route.listing == .christmas {
+                    TVKidsPage(section: .movies, seasonal: .christmas)
                 } else {
                     TVKidsTitle(itemID: route.itemID)
                 }
@@ -142,6 +144,7 @@ extension EnvironmentValues {
 private struct TVKidsPage: View {
     let section: KidsSection
     var categoryID: String? = nil
+    var seasonal: SeasonalCollection? = nil
     @Environment(AppModel.self) private var app
     @Environment(\.tvKidsOpen) private var tvOpen
     @State private var banner = BannerState()
@@ -176,7 +179,7 @@ private struct TVKidsPage: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: TVMetrics.shelfGap) {
                         if slides.isEmpty {
-                            Text(category?.name ?? (section == .home ? app.activeProfile?.name ?? "" : section.name))
+                            Text(seasonal?.title ?? category?.name ?? (section == .home ? app.activeProfile?.name ?? "" : section.name))
                                 .font(.system(size: 64, weight: .heavy, design: .rounded))
                                 .accessibilityAddTraits(.isHeader)
                                 .accessibilityIdentifier("kids.heading")
@@ -219,13 +222,29 @@ private struct TVKidsPage: View {
                                 }
                             }
                         }
+                        if section == .home, categoryID == nil {
+                            TimelineView(.everyMinute) { context in
+                                if let collection = app.activeSeasonalCollection(at: context.date) {
+                                    let films = app.seasonalKidsFilms(collection)
+                                    if !films.isEmpty {
+                                        TVShelf(title: collection.title) {
+                                            ForEach(films.prefix(KidsOverview.rowLength)) { TVKidsLink(item: $0) }
+                                            NavigationLink("See all", value: KidsRoute(listing: .christmas))
+                                                .accessibilityLabel("See all \(collection.title)")
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         ForEach(rows) { row in
                             TVShelf(title: row.title) {
                                 ForEach(row.items) { TVKidsLink(item: $0) }
                             }
                         }
                         if grid.count >= 6 {
-                            TVFilteredTitles(list: "kids:\(categoryID.map { "category:\($0)" } ?? section.rawValue)", items: grid) {
+                            TVFilteredTitles(
+                                list: "kids:\(seasonal?.rawValue ?? categoryID.map { "category:\($0)" } ?? section.rawValue)", items: grid
+                            ) {
                                 kidsGrid($0)
                             }
                         } else if !grid.isEmpty {
@@ -289,6 +308,7 @@ private struct TVKidsPage: View {
     }
 
     private func items(_ library: KidsLibrary, _ category: CategoryShelf?) -> [Item] {
+        if let seasonal { return app.seasonalKidsFilms(seasonal) }
         if categoryID != nil { return category?.items ?? [] }
         return switch section {
         case .home: library.home

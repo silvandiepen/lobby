@@ -84,6 +84,16 @@ struct KidsSectionView: View {
     @ViewBuilder
     private func overview(_ library: KidsLibrary) -> some View {
         let width: CGFloat = isWide ? 210 : 172
+        TimelineView(.everyMinute) { context in
+            if app.activeSeasonalCollection(at: context.date) == .christmas {
+                let films = app.kidsEntries(of: .christmas)
+                if !films.isEmpty {
+                    KidsTileRow(
+                        title: KidsListing.christmas.title, entries: Array(films.prefix(KidsOverview.rowLength)),
+                        width: width, listing: .christmas)
+                }
+            }
+        }
         let new = app.kidsEntries(of: .new)
         if new.count >= BrowseBuilder.least {
             KidsTileRow(

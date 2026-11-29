@@ -9,6 +9,7 @@ enum Route: Hashable, Sendable {
     case movies
     case series
     case recentlyAdded
+    case seasonal(SeasonalCollection)
     /// A category shelf, by `CategoryShelf.id`.
     case category(String)
     /// A named part of the library, by its id.
@@ -121,6 +122,8 @@ struct RouteView: View {
             BrowseView(scope: .series, title: "Series")
         case .recentlyAdded:
             RecentlyAddedGridView()
+        case .seasonal(let collection):
+            BrowseView(scope: .seasonal(collection), title: collection.title)
         case .category(let id):
             CategoryPage(id: id)
         case .group(let id):
