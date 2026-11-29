@@ -4,6 +4,7 @@ import Foundation
 import LobbyDirect
 import LobbyKit
 import Observation
+import OSLog
 
 /// The app's one UI-facing state object: the connection, the viewer, the device's copy of the
 /// library and the player. Made at launch and passed down through the environment.
@@ -255,6 +256,7 @@ final class AppModel {
 
     /// Playing on another device: the household's other devices, and this one for them.
     let remote = RemoteModel()
+    @ObservationIgnored private var liveChannelTask: Task<Void, Never>?
 
     /// When and what the kids viewer in front may do, and the questions children ask the
     /// grown-ups (docs/kids-control.md).
@@ -959,22 +961,37 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var places = KidsPlaceWatcher(follow: environment.followPlaces)
     /// The push token this server was told last.
     @ObservationIgnored private var toldPushToken: Data?
+    @ObservationIgnored private var isRegisteringPush = false
+    private nonisolated static let pushLog = Logger(subsystem: "mt.sil.lobby", category: "push")
 
     /// Tells the server where this device gets pushes, once there is a token it was not told.
     func registerPushIfNeeded() async {
         #if os(iOS) || os(macOS)
-        guard
-            let token = PushCenter.shared.token, token != toldPushToken, let client = liveClient,
-            let serverID = connection?.serverID
-        else { return }
+        guard let token = PushCenter.shared.token, token != toldPushToken else { return }
+        guard let client = liveClient, let serverID = connection?.serverID else {
+            // The server is not reached yet: the live channel and the next refresh try again.
+            Self.pushLog.info("The push token waits: the server is not reached yet")
+            return
+        }
+        guard !isRegisteringPush else { return }
+        isRegisteringPush = true
+        defer { isRegisteringPush = false }
         do {
             // Through the relay, or directly, as this server sends them (docs/decisions.md, "Push
             // through a relay").
-            _ = try await PushRegistrar(keys: environment.pushKeys).register(
+            let outcome = try await PushRegistrar(keys: environment.pushKeys).register(
                 token: token, environment: PushCenter.environment, serverID: serverID, client: client)
-            toldPushToken = token
+            switch outcome {
+            case .off:
+                // Not remembered: this server may have push set up the next time.
+                Self.pushLog.notice("This server does not push: no token was given")
+            case .direct, .relay:
+                toldPushToken = token
+                Self.pushLog.info("The server knows where to push this device (\(PushCenter.environment.rawValue, privacy: .public))")
+            }
         } catch {
             // A server without push, or a relay that cannot be reached: tried again next time.
+            Self.pushLog.error("Telling the server about the push token failed: \(error.localizedDescription, privacy: .public)")
         }
         #endif
     }
@@ -990,6 +1007,7 @@ final class AppModel {
             try await client.unregisterPush()
         } catch {
             // Out of reach, or a server without push: nothing more to do from here.
+            Self.pushLog.notice("Telling the server to stop pushing failed: \(error.localizedDescription, privacy: .public)")
         }
         #endif
     }
@@ -2089,6 +2107,16 @@ final class AppModel {
 
     // MARK: Playing on another device
 
+    /// Full-screen playback can hide the library view. The channel follows this server's model.
+    func startLiveChannel() {
+        guard liveChannelTask == nil, !isSuspended else { return }
+        liveChannelTask = Task { [remote] in await remote.run() }
+    }
+
+    deinit {
+        liveChannelTask?.cancel()
+    }
+
     /// The connection for the live channel: only to an address that was found to be the server.
     var liveClient: LobbyClient? {
         hasFoundServer && !serverIsOutOfReach && !isSuspended ? client : nil
@@ -2247,6 +2275,7 @@ final class AppModel {
         guard !isSuspended else { return }
         isSuspended = true
         kidsTurnOff.stop()
+        liveChannelTask?.cancel()
         finding?.cancel()
         artworkKeeping?.cancel()
         if let player {

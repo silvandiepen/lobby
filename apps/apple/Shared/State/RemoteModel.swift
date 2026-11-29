@@ -220,7 +220,9 @@ final class RemoteModel {
     /// to, and opens it again at another address when the app moves there.
     func run() async {
         while !Task.isCancelled {
-            guard let app, let client = app.liveClient, app.phase == .library || app.phase == .chooseProfile else {
+            guard let client = app?.liveClient, let phase = app?.phase,
+                phase == .library || phase == .chooseProfile
+            else {
                 lose(clearing: true)
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
                 continue
@@ -284,6 +286,8 @@ final class RemoteModel {
                 isConnected = true
                 // Woken for a play: it comes in a moment, and who is watching is not asked first.
                 app?.heardOfRemotePlay(waiting: hello.pendingPlay == true)
+                // The server is there now: a push token that waited for it is told.
+                Task { await app?.registerPushIfNeeded() }
                 forgetting?.cancel()
                 forgetting = nil
                 if !hello.resumed { devices = [] }
