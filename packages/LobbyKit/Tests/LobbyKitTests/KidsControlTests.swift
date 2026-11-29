@@ -70,6 +70,9 @@ import Testing
         let allowed = KidsPlanResolver.resolve(plan, context, at: now)
         #expect(allowed.at.video == .all)
         #expect(allowed.at.grantId == watch.id)
+        #expect(allowed.at.effectiveMode == .everything)
+        let listening = KidsPlanResolver.modeAt(KidsPlan(defaultMode: .listening, music: true), context, at: now)
+        #expect(KidsPlanResolver.stricter(allowed.at, listening) == listening)
         #expect(allowed.until == watch.until)
         #expect(allowed.next?.isResting == true)
 

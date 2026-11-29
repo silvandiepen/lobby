@@ -446,6 +446,13 @@ public struct KidsModeAt: Codable, Hashable, Sendable {
         }
     }
 
+    /// What the viewer can do after applying a grant that lifts Nothing.
+    public var effectiveMode: KidsMode {
+        guard mode == .nothing, grantId != nil else { return mode }
+        if video == .all { return .everything }
+        return listening ? .listening : .nothing
+    }
+
     /// Nothing may be done but rest (or ask).
     public var isResting: Bool { !browse && !listening && video == .none }
 }

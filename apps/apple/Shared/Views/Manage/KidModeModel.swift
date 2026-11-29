@@ -34,7 +34,7 @@ enum KidModeText {
 
     /// "Everything", "Only listening", "Resting".
     static func modeName(_ now: KidsNow?) -> String {
-        switch now?.at.mode {
+        switch now?.at.effectiveMode {
         case .everything: "Everything"
         case .ask: "Ask first"
         case .listening: "Only listening"
@@ -161,9 +161,10 @@ final class KidModeModel {
     var status: String { KidModeText.status(now) }
 
     /// The length as the server takes it. A time that has passed today means that time tomorrow.
-    var resolvedLength: KidsLength {
-        let now = clock()
-        return switch length {
+    var resolvedLength: KidsLength { resolvedLength(at: clock()) }
+
+    private func resolvedLength(at now: Date) -> KidsLength {
+        switch length {
         case .halfHour: .minutes(30)
         case .hour: .minutes(60)
         case .twoHours: .minutes(120)
@@ -218,11 +219,13 @@ final class KidModeModel {
     func turnOff(inMinutes minutes: Int) async {
         guard guarded() else { return }
         await act {
+            let seconds = minutes * 60
+            let due = self.clock().addingTimeInterval(Double(seconds))
             do {
-                return try await self.port.countdown(minutes * 60, self.resolvedLength)
+                return try await self.port.countdown(seconds, self.resolvedLength(at: due))
             } catch LobbyError.conflict where self.length == .nextSwitch {
                 self.knowsNoNextSwitch = true
-                return try await self.port.countdown(minutes * 60, .until(Self.endOfDay(self.clock())))
+                return try await self.port.countdown(seconds, Self.boundedLength(ending: Self.endOfDay(due), after: due))
             }
         }
         if problem == nil { lastSet = .nothing }

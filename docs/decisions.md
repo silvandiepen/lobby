@@ -823,7 +823,7 @@ Context: in Nothing a child's device said "Lobby is resting" and nothing more; o
 
 **An answer from rest lifts the rest for its length.** Watch or Listen gives a grant, for the length asked, by default until the plan's next switch, else an hour; No gives nothing and the child sees a kind "Not now" on the resting page again, with the button. A grant is flagged `lifts` when it was given while the child rested (`kids_grant.lifts`, migration 33); an answer under Ask first never lifts a later Nothing, so a Watch for two hours at 19:00 does not run through a 19:30 bedtime of Nothing.
 
-**During a grown-up's override of Nothing, asking is allowed.** The grown-up can still say no, and a child that is held back on purpose is exactly one that may want to ask. An answer to it lifts the override until it runs out. An override a grown-up sets after that answer wins over it again (the answer must be newer than the override).
+**During a grown-up's override of Nothing, asking is allowed.** The grown-up can still say no, and a child that is held back on purpose is exactly one that may want to ask. An answer to it lifts the override until it runs out. An override a grown-up sets after that answer wins over it again (the answer must be newer than the override). The grown-up's status shows the access actually granted. When offline clocks disagree, a lifted rest counts as its granted access.
 
 Rejected: asking only in Ask to open (the point is to ask where nothing is open); a second kind of question (the grown-ups' sheet, the push and the limits would all need to know it); no asking under an override (it would make the lock-out unanswerable even to a grown-up standing next to the child).
 
@@ -833,7 +833,7 @@ Context: a parent who turns Lobby off for a child gets a fight. "One more minute
 
 **A countdown is its own row, not an override that starts later.** `kids_countdown` holds one per child: when it is due (`ends_at`) and until when Nothing then holds (`until`). It is beside the override, not in it: a running override ("Only listening until 18:00") keeps holding until the countdown is due, and the countdown wins from then on. A mode a grown-up sets meanwhile, or "Back to the schedule", cancels it. No timer fires anything: the plan's resolver reads the row like an override, so what the child may do is right at the moment it is due for every guard, with a restart in between, and offline (the signed copy carries `countdown`). The 5 s clock only tells the devices.
 
-**After zero it lasts as Nothing normally does:** until the next switch of the schedule when that is today, else until tonight, or the length picked in the sheet. "Now" ends the countdown and sets that Nothing at once.
+**After zero it lasts as Nothing normally does:** until the next switch of the schedule when that is today, else until the end of the day it turns off, or the length picked in the sheet. "Now" ends the countdown and sets that Nothing at once.
 
 **The child's screen counts by the server's clock.** The device takes the server's time from `me/kids` and from each `kidsMode` event (`serverTime`) and counts on its steady clock, so a wrong device clock changes nothing. At zero the device does not wait for the server: the sound fades over the last two seconds, the film pauses, the resting screen comes; the server says the same a moment later. A film or song keeps playing meanwhile, with the card over it in the last minute (iPhone, iPad, Mac and Apple TV). The ring is calm: no flashing and no sound.
 

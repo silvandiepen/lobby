@@ -104,6 +104,19 @@ import Testing
         #expect(server.countdowns.last?.0 == 120 && server.countdowns.last?.1 == .minutes(60))
     }
 
+    @Test func aCountdownAcrossMidnightUsesTheDueDaysMidnight() async {
+        let server = Server()
+        let calendar = Calendar.current
+        let now = calendar.date(from: DateComponents(year: 2027, month: 1, day: 15, hour: 23, minute: 50))!
+        let model = KidModeModel(
+            profileID: "tig", name: "Tig", now: Self.now(.everything, until: nil), isAllowed: true,
+            port: server.port, clock: { now })
+        await model.turnOff(inMinutes: 15)
+        let due = now.addingTimeInterval(15 * 60)
+        #expect(server.countdowns.last?.1 == .until(KidModeModel.endOfDay(due)))
+        #expect(model.problem == nil)
+    }
+
     @Test func cancelsAndTurnsOffNow() async {
         let server = Server()
         let model = model(server)

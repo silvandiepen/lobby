@@ -242,7 +242,9 @@ public enum KidsPlanResolver {
 
     /// The one of two that allows less.
     public static func stricter(_ a: KidsModeAt, _ b: KidsModeAt) -> KidsModeAt {
-        if a.mode.strictness != b.mode.strictness { return a.mode.strictness > b.mode.strictness ? a : b }
+        let aStrictness = a.effectiveMode.strictness
+        let bStrictness = b.effectiveMode.strictness
+        if aStrictness != bStrictness { return aStrictness > bStrictness ? a : b }
         func allowance(_ one: KidsModeAt) -> Int {
             (one.browse ? 1 : 0) + (one.listening ? 1 : 0) + (one.video == .all ? 2 : one.video == .titles ? 1 : 0)
                 - (one.waiting ? 1 : 0)

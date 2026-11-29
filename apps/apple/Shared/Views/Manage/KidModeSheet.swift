@@ -100,7 +100,7 @@ struct KidModeSheet: View {
     private func modes(_ model: KidModeModel) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: AppTheme.Space.m), GridItem(.flexible())], spacing: AppTheme.Space.m) {
             ForEach(KidModeText.modes, id: \.self) { mode in
-                let isCurrent = model.now?.at.mode == mode && !(model.now?.at.waiting ?? false)
+                let isCurrent = model.now?.at.effectiveMode == mode && !(model.now?.at.waiting ?? false)
                 Button {
                     Task { await model.set(mode) }
                 } label: {
@@ -321,7 +321,7 @@ struct KidsRightNowRow: View {
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: now.map { KidsModeText.symbol($0.at.mode) } ?? "circle.dashed")
+                Image(systemName: now.map { KidsModeText.symbol($0.at.effectiveMode) } ?? "circle.dashed")
                     .font(.title3)
                     .foregroundStyle(.lobbySecondary)
                     .accessibilityHidden(true)
