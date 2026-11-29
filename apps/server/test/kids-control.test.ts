@@ -1547,6 +1547,40 @@ describe("the live channel and Play On", () => {
     expect(kidsTablet.some((one) => one.event === "kidsMode")).toBe(true);
   });
 
+  it("tells grown-ups when a rest grant is switched from Watch to Listen", async () => {
+    await setPlan({ defaultMode: "nothing" });
+    const mac = listen(admin.id, "mac-1");
+    const asked = await call<{ request: { id: string } }>(
+      tablet.token,
+      "POST",
+      "/v1/me/kids/requests",
+      { kind: "open" },
+    );
+    expect(asked.status).toBe(201);
+    expect(
+      (
+        await call(admin.token, "POST", `/v1/kids/requests/${asked.body.request.id}/answer`, {
+          answer: "watch",
+          minutes: 30,
+        })
+      ).status,
+    ).toBe(200);
+    await settle();
+    const glance = () => mac.filter((one) => one.event === "kidsGlance").at(-1)?.data;
+    const watch = glance();
+    expect(watch).toMatchObject({ mode: "everything", until: clock.now + 30 * MINUTE });
+
+    expect(
+      (
+        await call(admin.token, "PATCH", `/v1/profiles/${kid}/kids/answer`, {
+          answer: "listen",
+        })
+      ).status,
+    ).toBe(200);
+    await settle();
+    expect(glance()).toMatchObject({ mode: "listening", until: watch?.["until"] });
+  });
+
   describe("turn off with a countdown", () => {
     const countdown = (body: Record<string, unknown>) =>
       call<{
