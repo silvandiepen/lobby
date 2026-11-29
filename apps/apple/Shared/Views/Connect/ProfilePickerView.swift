@@ -10,6 +10,8 @@ struct ProfilePickerView: View {
     /// Pressing a viewer changes their picture, until Done.
     @State private var isChoosingPictures = false
     @State private var picking: Profile?
+    /// A kid whose mode and basics are shown, after a long press.
+    @State private var settingMode: Profile?
     @State private var showsSettings = false
     @Environment(\.motion) private var motion
     @ScaledMetric(relativeTo: .title2) private var avatarSize: CGFloat = 96
@@ -108,10 +110,18 @@ struct ProfilePickerView: View {
         }
         .background(Color.lobbyBackground(scheme))
         .task { await app.watchProfiles() }
+        .task {
+            // The kids' modes in the long-press menu: asked for while the picker is up.
+            while !Task.isCancelled {
+                if app.canSetKidModes { await app.refreshKidsGlances() }
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            }
+        }
         .sheet(isPresented: $isAdding) {
             AddProfileView()
         }
         .sheet(item: $picking) { AvatarPickerSheet(app: app, profileID: $0.id) }
+        .sheet(item: $settingMode) { KidModeSheet(profile: $0, showsBasics: true) }
         .animation(motion.animation(.change), value: isChoosingPictures)
     }
 
@@ -146,6 +156,20 @@ struct ProfilePickerView: View {
                 }
             }
             .buttonStyle(TileButtonStyle(lifts: false))
+            .contextMenu {
+                // A long press on a kid, for a grown-up who manages: a tap still switches to it.
+                if profile.kids != nil, app.canSetKidModes, !isChoosingPictures {
+                    Section(KidModeText.status(app.kidsGlances[profile.id])) {
+                        ForEach(KidModeText.modes, id: \.self) { mode in
+                            Button(KidsModeText.name(mode), systemImage: KidsModeText.symbol(mode)) {
+                                Task { await app.kidModeModel(for: profile).set(mode) }
+                            }
+                        }
+                    }
+                    Button("Kid Settings…", systemImage: "slider.horizontal.3") { settingMode = profile }
+                }
+            }
+            .accessibilityAction(named: "Set Mode…") { if profile.kids != nil, app.canSetKidModes { settingMode = profile } }
             .accessibilityLabel(isChoosingPictures ? "\(profile.name), choose a picture" : profile.name)
             .accessibilityIdentifier("profile.\(profile.name)")
         }

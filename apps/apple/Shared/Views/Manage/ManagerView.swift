@@ -32,6 +32,8 @@ struct ManagerView: View {
     @State private var waitingRoles: [String: DeviceAccess] = [:]
     @State private var deviceToRemove: ManagerModel.DeviceRow?
     @State private var viewerToRemove: Profile?
+    /// A kid whose mode is being set from its row.
+    @State private var settingMode: Profile?
     @State private var isInviting = false
     @State private var invites: HouseholdsModel?
 
@@ -47,6 +49,7 @@ struct ManagerView: View {
                 .disabled(model.isLoading)
             }
         }
+        .sheet(item: $settingMode) { KidModeSheet(profile: $0) }
         .task {
             // One for the page, so the invitation it made is still there to show.
             if invites == nil { invites = HouseholdsModel(app: app) }
@@ -180,6 +183,14 @@ struct ManagerView: View {
                         ProfileAvatar(profile: profile, size: 24)
                     }
                 }
+                .swipeActions(edge: .leading) {
+                    Button("Set Mode…", systemImage: "slider.horizontal.3") { settingMode = profile }
+                        .tint(Color.lobbyAccent(.dark))
+                }
+                .contextMenu {
+                    Button("Set Mode…", systemImage: "slider.horizontal.3") { settingMode = profile }
+                }
+                .accessibilityAction(named: "Set Mode…") { settingMode = profile }
                 .accessibilityIdentifier("manage.kid.\(profile.name)")
             }
         } header: {

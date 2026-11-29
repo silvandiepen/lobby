@@ -8,6 +8,7 @@ struct ProfileMenu: View {
     @State private var showsSettings = false
     @State private var showsStats = false
     @State private var picking: Profile?
+    @State private var settingMode: Profile?
     /// The avatar's size: larger beside the Library's title on a phone than in a toolbar.
     var size: CGFloat = 30
 
@@ -23,6 +24,19 @@ struct ProfileMenu: View {
                             Text(profile.name)
                         } icon: {
                             ProfileAvatar.menuImage(profile)
+                        }
+                    }
+                }
+            }
+            if !app.kidsToSet.isEmpty {
+                Section("Kids") {
+                    ForEach(app.kidsToSet) { kid in
+                        Button { settingMode = kid } label: {
+                            Label {
+                                Text("\(kid.name): \(KidModeText.status(app.kidsGlances[kid.id]))")
+                            } icon: {
+                                ProfileAvatar.menuImage(kid)
+                            }
                         }
                     }
                 }
@@ -72,6 +86,7 @@ struct ProfileMenu: View {
             if let profile = app.activeProfile { StatsSheet(profileID: profile.id) }
         }
         .sheet(item: $picking) { AvatarPickerSheet(app: app, profileID: $0.id) }
+        .sheet(item: $settingMode) { KidModeSheet(profile: $0, showsBasics: true) }
     }
 }
 

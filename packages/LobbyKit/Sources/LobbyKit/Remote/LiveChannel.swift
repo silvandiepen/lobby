@@ -19,6 +19,9 @@ public enum LiveEvent: Hashable, Sendable {
     /// What a child this session plays for may do now (docs/api.md, Kids control), and whether
     /// this device is to lock itself to Lobby for it (nil from a server from before the lock).
     case kidsMode(profileID: String, now: KidsNow, lock: Bool?)
+    /// How a child is doing now, for the grown-ups who may decide for it (the Home row): who, the
+    /// mode, when it changes and why. Not sent to a child's own device.
+    case kidsGlance(profileID: String, mode: KidsMode, until: Int64?, reason: KidsReason, waiting: Bool)
     /// A child's question for this grown-up, or (on the child's device) what came of it.
     case kidsRequest(KidsRequest)
     /// A question this grown-up was asked was answered, taken back or expired.
@@ -117,6 +120,16 @@ public struct LiveEventParser: Sendable {
                 }
                 let body = try decoder.decode(Body.self, from: data)
                 return .kidsMode(profileID: body.profileId, now: body.now, lock: body.lock)
+            case "kidsGlance":
+                struct Body: Decodable {
+                    var profileId: String
+                    var mode: KidsMode
+                    var until: Int64?
+                    var reason: KidsReason
+                    var waiting: Bool
+                }
+                let body = try decoder.decode(Body.self, from: data)
+                return .kidsGlance(profileID: body.profileId, mode: body.mode, until: body.until, reason: body.reason, waiting: body.waiting)
             case "speakers":
                 struct Body: Decodable { var speakers: [ShownSpeaker] }
                 return .speakers(try decoder.decode(Body.self, from: data).speakers, serverTime: time)

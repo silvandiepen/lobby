@@ -10,6 +10,7 @@ struct ViewerPageView: View {
     @State private var model: ViewerPageModel
     @State private var query = ""
     @State private var picking: Profile?
+    @State private var settingMode: Profile?
 
     init(app: AppModel, profileID: String) {
         _model = State(initialValue: ViewerPageModel(app: app, profileID: profileID))
@@ -18,6 +19,7 @@ struct ViewerPageView: View {
     var body: some View {
         Form {
             if let profile = model.profile {
+                modeSection(profile)
                 pictureSection(profile)
                 if app.offersPlaybackPreferences {
                     playbackSection(profile)
@@ -55,6 +57,8 @@ struct ViewerPageView: View {
             }
         }
         .sheet(item: $picking) { AvatarPickerSheet(app: app, profileID: $0.id) }
+        .sheet(item: $settingMode) { KidModeSheet(profile: $0) }
+        .task { if app.canSetKidModes { await app.refreshKidsGlances() } }
         .navigationTitle(model.profile?.name ?? "Viewer")
         .onChange(of: model.profile) { model.load() }
         .alert(
@@ -96,6 +100,36 @@ struct ViewerPageView: View {
         } footer: {
             if profile.kids != nil {
                 Text("Up Next, suggestions and \u{201C}Still watching?\u{201D} for this child. Asked after 2 episodes in a row unless you choose otherwise.")
+            }
+        }
+    }
+
+    /// A kid's mode, first on its page: what holds now and the way to change it.
+    @ViewBuilder
+    private func modeSection(_ profile: Profile) -> some View {
+        Section {
+            if profile.kids != nil, app.canSetKidModes {
+                Button {
+                    settingMode = profile
+                } label: {
+                    HStack(spacing: AppTheme.Space.m) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Right now")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.lobbySecondary)
+                            Text(KidModeText.status(app.kidsGlances[profile.id]))
+                                .font(.headline)
+                        }
+                        Spacer()
+                        Label("Set Mode…", systemImage: "slider.horizontal.3")
+                            .labelStyle(.titleAndIcon)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Color.lobbyAccent(scheme))
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("viewer.setMode")
             }
         }
     }

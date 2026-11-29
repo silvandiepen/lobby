@@ -130,6 +130,8 @@ interface Session {
   told: Map<string, ShownDevice>;
   /** The kids mode it was told last, for the child it is used by. */
   kidsTold: string | null;
+  /** What a grown-up's device was told of each child's mode last, by child; null: nothing yet. */
+  glancesTold: Map<string, string> | null;
   /** The speakers it was told last, as said. */
   speakersTold: string | null;
 }
@@ -140,6 +142,12 @@ export interface KidsHooks {
   state: (profileId: string, deviceId: string, outside: boolean) => ModeNow;
   /** Whether video of this title may play for the child, by what `state` said. */
   allowsVideo: (state: ModeNow, itemId: string) => boolean;
+  /** The ids of the kids viewers, for the grown-ups' glance. */
+  kidsIds?: () => string[];
+  /** The strictest of a child's own devices, else as it is known (kids/control.ts, `glance`). */
+  glance?: (profileId: string) => ModeNow;
+  /** The ids of the grown-ups' devices that may decide for a child: its household's admins, and the server's. */
+  deciders?: (profileId: string) => string[];
   /** Whether this device is to lock itself to Lobby while the child is in front. */
   lock?: (profileId: string, deviceId: string) => boolean;
   /**
@@ -395,6 +403,7 @@ export class RemoteHub {
         keptBytes: 0,
         told: new Map(),
         kidsTold: null,
+        glancesTold: null,
         speakersTold: null,
       };
       this.sessions.set(key, session);
@@ -450,6 +459,7 @@ export class RemoteHub {
         devices: [...one.told.values()],
       });
       one.kidsTold = null;
+      one.glancesTold = null;
       one.speakersTold = null;
     }
     this.run();
@@ -908,6 +918,39 @@ export class RemoteHub {
       one.kidsTold = key;
       this.push(one, "kidsMode", { profileId: child, now, lock }, "kidsMode");
     }
+    this.syncGlances(all);
+  }
+
+  /**
+   * Tells the admins who may decide for a child how it is doing now, in a few words: who, mode,
+   * until when and why. Only to them, and only when it is different.
+   */
+  private syncGlances(all: boolean): void {
+    const { kids } = this;
+    if (!kids?.kidsIds || !kids.glance || !kids.deciders) return;
+    const fresh = [...this.sessions.values()].some((one) => one.glancesTold === null);
+    if (!all && !fresh) return;
+    for (const child of kids.kidsIds()) {
+      const watchers = new Set(kids.deciders(child));
+      const sessions = [...this.sessions.values()].filter((one) => watchers.has(one.device.id));
+      if (sessions.length === 0) continue;
+      const now = kids.glance(child);
+      const data = {
+        profileId: child,
+        mode: now.mode,
+        until: now.until,
+        reason: now.reason,
+        waiting: now.waiting,
+      };
+      const key = JSON.stringify(data);
+      for (const one of sessions) {
+        one.glancesTold ??= new Map();
+        if (one.glancesTold.get(child) === key) continue;
+        one.glancesTold.set(child, key);
+        this.push(one, "kidsGlance", data, `kidsGlance ${child}`);
+      }
+    }
+    for (const one of this.sessions.values()) one.glancesTold ??= new Map();
   }
 
   /** Something of a child's plan changed: whoever plays for it is told. */

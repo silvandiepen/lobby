@@ -660,6 +660,14 @@ export function createApp(deps: AppDeps, entrance: "home" | "outside" = "home"):
             [itemId, JSON.stringify(state.titles)],
           ) !== undefined),
       lock: (profileId, deviceId) => control.lockWish(profileId, deviceId).wanted,
+      kidsIds: () =>
+        db
+          .all<{ id: string }>(
+            "select id from profile where deleted_at is null and kids_json is not null",
+          )
+          .map((one) => one.id),
+      glance: (profileId) => control.glance(profileId),
+      deciders: (profileId) => control.deciders(profileId, true).map((one) => one.id),
       // As the kids guard decides for a song this device asks for (kids/guard.ts).
       listening: (profileId, deviceId) => {
         const plan = control.plan(profileId);

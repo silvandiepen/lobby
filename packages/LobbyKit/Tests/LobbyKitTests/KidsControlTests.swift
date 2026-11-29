@@ -365,4 +365,14 @@ import Testing
         #expect(LobbyError.server(status: 403, code: "kids_mode", message: "").isKidsMode)
         #expect(!LobbyError.forbidden(message: "").isKidsMode)
     }
+
+    @Test func readsAGrownUpsGlanceOfAChild() {
+        let event = LiveEventParser.decode(
+            .init(id: nil, event: "kidsGlance", data: #"{"profileId":"yeva","mode":"listening","until":1795532400000,"reason":"override","waiting":false,"serverTime":1}"#))
+        guard case .kidsGlance(let profile, let mode, let until, let reason, let waiting)? = event else {
+            Issue.record("not a glance: \(String(describing: event))")
+            return
+        }
+        #expect(profile == "yeva" && mode == .listening && until == 1_795_532_400_000 && reason == .override && !waiting)
+    }
 }

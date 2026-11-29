@@ -44,6 +44,7 @@ struct BrowseView<Choices: View>: View {
                     LazyVStack(alignment: .leading, spacing: AppTheme.Space.shelf) {
                         choices
                         ConnectivityNotice()
+                        if scope == .home, isRoot { KidsRightNowRow() }
                         if !page.sections.isEmpty {
                             SectionChips(sections: page.sections, selection: $section)
                         }
