@@ -346,6 +346,8 @@ household's audiobooks are **Stories** in the apps (D-067).
   **only the marked folders** when the household has any, and everything when it has none. A
   grown-up's own choice of libraries always wins. The apps show a child only that music, and
   the server answers `404` for a song of any other folder (when it plays and when it is asked for).
+  Offline, the app uses the music restriction saved with the last accepted kids plan. If an older
+  cached plan has no saved restriction, the app only shows music marked for children until it syncs.
   The grown-up Music has a **For Kids** place with the albums, songs and stories of those folders.
 - A child's device gets the same music from the server as it may play: `GET /v1/music/library`
   (its pages and its cursor, which starts over when the set of folders changes), the artist,

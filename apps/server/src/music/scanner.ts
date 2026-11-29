@@ -139,6 +139,7 @@ export class MusicScanner {
           // A folder that is not configured any more is for nobody.
           if (source.kids === 1) {
             this.db.run("update music_source set kids = 0 where id = ?", [source.id]);
+            this.relink(source.id);
           }
           this.setAvailable(source, false);
         }

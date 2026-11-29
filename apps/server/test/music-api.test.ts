@@ -658,9 +658,16 @@ describe("folders for the children", () => {
     ).toBe(false);
   });
 
-  it("is for nobody once the folder leaves the settings", () => {
+  it("publishes a folder's cleared kids mark when the folder leaves the settings", async () => {
     mark(true, true);
+    f.db.run("update music_source set available = 0 where name = 'Our Books'");
+    const before = (await f.call<Page>("GET", "/v1/music/library")).body.cursor;
     mark(true, true, "music");
+    const changed = (
+      await f.call<Page>("GET", `/v1/music/library?cursor=${encodeURIComponent(before)}`)
+    ).body;
+    expect(changed.books.map((one) => one.kids)).toEqual([false]);
+    expect(changed.tracks.map((one) => one.kids)).toEqual([false]);
     const gone = f.db.get<{ kids: number; available: number }>(
       "select kids, available from music_source where name = 'Our Books'",
     );

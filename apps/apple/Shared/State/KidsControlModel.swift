@@ -150,7 +150,8 @@ final class KidsControlModel {
     /// Whether this child hears only the music folders marked for the children: the household
     /// has some, and the child's libraries were not chosen by hand (D-073).
     var hearsOnlyKidsMusic: Bool {
-        KidsMusicLibrary.hearsOnlyKidsMusic(chosen: plan?.musicSourceIds, libraries: musicLibraries)
+        if isOffline || plan == nil { return cache.hearsOnlyKidsMusic ?? true }
+        return KidsMusicLibrary.hearsOnlyKidsMusic(chosen: plan?.musicSourceIds, libraries: musicLibraries)
     }
 
     /// What the asking page says: "Asking Mum and Dad…".
