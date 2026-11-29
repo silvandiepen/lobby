@@ -165,7 +165,7 @@ struct BrowseBuilder: Sendable {
         case .home: home()
         case .movies: list(shelves.movies, avoiding: avoiding)
         case .series: list(shelves.series, avoiding: avoiding)
-        case .seasonal(let collection): BrowsePage(all: collection.films(in: shelves.movies))
+        case .seasonal(let collection): BrowsePage(all: collection.films(in: Shelves.movies(in: catalogue)))
         case .category(let id):
             shelves.category(id: id).map { category($0, avoiding: avoiding, section: section) } ?? .empty
         case .group(let id): shelves.group(id: id).map { group($0, avoiding: avoiding) } ?? .empty

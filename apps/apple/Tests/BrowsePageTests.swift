@@ -65,13 +65,19 @@ import Testing
             Make.movie("home", title: "Home Alone", year: 1990),
             Make.movie("title", title: "Arthur Christmas", year: 2011),
             Make.movie("category", title: "A winter story", categories: ["Christmas Movies"]),
+            Make.movie("named", title: "Mickey’s Christmas Carol", categories: ["Family"]),
         ]
         let unrelated = [
             Make.movie("different-elf", title: "Elf", year: 2025),
             Make.movie("reused-title", title: "Carol", year: 2023),
             Item(id: "series", kind: .show, title: "Christmas Show", addedAt: now),
         ]
-        let page = builder(classics + unrelated).page(.seasonal(.christmas))
+        let groups = CategoryGroups(groups: [
+            CategoryGroup(id: "kids", name: "Kids", entries: [LibraryCategory(id: "family", name: "Family")]),
+        ])
+        let built = builder(classics + unrelated, groups: groups)
+        #expect(!built.shelves.movies.contains { $0.id == "named" })
+        let page = built.page(.seasonal(.christmas))
         #expect(Set(page.all.map(\.id)) == Set(classics.map(\.id)))
     }
 
