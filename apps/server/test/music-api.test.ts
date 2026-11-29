@@ -589,3 +589,88 @@ describe("editing", () => {
     expect((await patch("albums", id, { revision: 0, set: { title: "x" } })).status).toBe(404);
   });
 });
+
+describe("folders for the children", () => {
+  interface Page {
+    albums: ApiAlbum[];
+    tracks: ApiTrack[];
+    books: ApiBook[];
+    cursor: string;
+  }
+  const mark = (music: boolean, books: boolean, only?: "music" | "books"): void => {
+    f.library.scanner.syncSources(
+      [
+        { path: f.music, name: "Our Music", hint: "music" as const, kids: music },
+        { path: f.books, name: "Our Books", hint: "audiobooks" as const, kids: books },
+      ].filter((root) => only === undefined || root.path === f[only]),
+    );
+  };
+
+  it("says nothing is for the children until a folder is marked", () => {
+    expect(albums.map((one) => one.kids)).toEqual([false]);
+    expect(books.map((one) => one.kids)).toEqual([false]);
+    expect(tracks.every((one) => !one.kids)).toBe(true);
+  });
+
+  it("marks the albums, songs and stories of a marked folder, and sends them again", async () => {
+    const before = (await f.call<Page>("GET", "/v1/music/library")).body.cursor;
+    mark(false, true);
+    const changed = (
+      await f.call<Page>("GET", `/v1/music/library?cursor=${encodeURIComponent(before)}`)
+    ).body;
+    expect(changed.books.map((one) => one.kids)).toEqual([true]);
+    expect(changed.albums).toEqual([]);
+    expect(changed.tracks.map((one) => one.kids)).toEqual([true]);
+    await load();
+    expect(albums.map((one) => one.kids)).toEqual([false]);
+    expect(tracks.filter((one) => one.kids).map((one) => one.bookId)).toEqual([books[0]?.id]);
+
+    mark(true, true);
+    await load();
+    expect(albums.map((one) => one.kids)).toEqual([true]);
+    expect(tracks.every((one) => one.kids)).toBe(true);
+    // The album's detail page says the same.
+    const detail = await f.call<{ album: ApiAlbum; tracks: ApiTrack[] }>(
+      "GET",
+      `/v1/music/albums/${albums[0]?.id ?? ""}`,
+    );
+    expect(detail.body.album.kids).toBe(true);
+    expect(detail.body.tracks.every((one) => one.kids)).toBe(true);
+
+    mark(false, false);
+    await load();
+    expect(albums.map((one) => one.kids)).toEqual([false]);
+    expect(books.map((one) => one.kids)).toEqual([false]);
+  });
+
+  it("does not call an album for the children when only some of its songs are", async () => {
+    mark(true, false);
+    const source = f.db.get<{ id: string }>("select id from music_source where name = 'Our Books'");
+    // One song of the album lives in a folder that is not for the children.
+    const one = tracks.find((t) => t.albumId !== null);
+    f.db.run("update music_track set source_id = ? where id = ?", [
+      source?.id ?? "",
+      one?.id ?? "",
+    ]);
+    expect(
+      (await f.call<{ album: ApiAlbum }>("GET", `/v1/music/albums/${albums[0]?.id ?? ""}`)).body
+        .album.kids,
+    ).toBe(false);
+  });
+
+  it("publishes a folder's cleared kids mark when the folder leaves the settings", async () => {
+    mark(true, true);
+    f.db.run("update music_source set available = 0 where name = 'Our Books'");
+    const before = (await f.call<Page>("GET", "/v1/music/library")).body.cursor;
+    mark(true, true, "music");
+    const changed = (
+      await f.call<Page>("GET", `/v1/music/library?cursor=${encodeURIComponent(before)}`)
+    ).body;
+    expect(changed.books.map((one) => one.kids)).toEqual([false]);
+    expect(changed.tracks.map((one) => one.kids)).toEqual([false]);
+    const gone = f.db.get<{ kids: number; available: number }>(
+      "select kids, available from music_source where name = 'Our Books'",
+    );
+    expect(gone).toEqual({ kids: 0, available: 0 });
+  });
+});

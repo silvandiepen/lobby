@@ -180,6 +180,18 @@ import Testing
         return cache
     }
 
+    @Test func theLastMusicRestrictionSurvivesAnOfflineLaunch() throws {
+        let start = Clock(wallMs: Self.tuesday4pm, monotonicMs: 1_000, bootSession: "a")
+        var me = try Self.me()
+        me.musicLibraries = [KidsMusicLibrary(id: "kids", name: "Kids", kids: true)]
+        var cache = KidsPlanCache()
+        try cache.accept(me, deviceID: "tablet", clock: start)
+        let encoded = try LobbyJSON.encoder().encode(cache)
+        let restored = try LobbyJSON.decoder().decode(KidsPlanCache.self, from: encoded)
+        #expect(restored.hearsOnlyKidsMusic == true)
+        #expect(KidsPlanCache().hearsOnlyKidsMusic == nil)
+    }
+
     @Test func holdsThePlanOfflineByTheServersClock() throws {
         let start = Clock(wallMs: Self.tuesday4pm, monotonicMs: 1_000, bootSession: "a")
         let cache = try Self.synced(at: start)

@@ -8,6 +8,21 @@ struct KidsRoute: Hashable, Sendable {
     var onlyOnDevice = false
     /// A story (an audiobook), by its id. Then there is no film or series.
     var storyID: String? = nil
+    /// A page of all of one kind, as big tiles ("See all"). Then there is no film, series or story.
+    var listing: KidsListing? = nil
+}
+
+/// What a "See all" shows.
+enum KidsListing: String, Hashable, Sendable {
+    case new, stories, albums
+
+    var title: String {
+        switch self {
+        case .new: "New"
+        case .stories: "Stories"
+        case .albums: "Albums"
+        }
+    }
 }
 
 /// The places of the kids screens.

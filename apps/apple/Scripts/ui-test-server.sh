@@ -23,6 +23,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "${HERE}/../../.." && pwd)"
 WORK="${HERE}/../build/ui-test-server"
 MUSIC="${HERE}/../build/music-sample"
+KIDS_MUSIC="${HERE}/../build/kids-music-sample"
 
 # The server under test is this checkout's. While its other half is still in another worktree,
 # that one's path can be named in the git-ignored build folder.
@@ -102,9 +103,25 @@ seed_logos() { # name
   done
 }
 
+# Music and stories for the children, to look at them: LOBBY_TEST_KIDS_MUSIC=1, or a file
+# build/test-kids-music, adds two folders in the Kids group (D-073). Off by default: with a folder
+# marked for them, a child hears only that, which the other tests do not expect.
+kids_music_roots() {
+  KIDS_MUSIC_ROOTS=""
+  if [ -z "${LOBBY_TEST_KIDS_MUSIC:-}" ] && [ -f "${HERE}/../build/test-kids-music" ]; then
+    LOBBY_TEST_KIDS_MUSIC=1
+  fi
+  [ -n "${LOBBY_TEST_KIDS_MUSIC:-}" ] || return 0
+  FFMPEG="${FFMPEG}" "${REPO}/tools/music-sample/make-kids-library.sh" "${KIDS_MUSIC}"
+  KIDS_MUSIC_ROOTS=",
+    { \"path\": \"${KIDS_MUSIC}/Songs\", \"name\": \"Kids Music\", \"hint\": \"music\", \"group\": \"Kids\" },
+    { \"path\": \"${KIDS_MUSIC}/Stories\", \"name\": \"Kids Stories\", \"hint\": \"audiobooks\", \"group\": \"Kids\" }"
+}
+
 start_server() { # name port [server name]
   local name="$1" port="$2" config="${WORK}/$1.config.json" title="${3:-Lobby UI Test}"
   seed_logos "$1"
+  kids_music_roots
   cat > "${config}" <<JSON
 {
   "serverName": "${title}",
@@ -121,7 +138,7 @@ start_server() { # name port [server name]
     { "path": "${WORK}/media/Zebra", "name": "Zebra Tales", "hint": "movies", "group": "Kids"${LOGO_1} },
     { "path": "${WORK}/media/Animals", "name": "Animal Films", "hint": "movies", "group": "Kids"${LOGO_2} }${EXTRA_ROOTS},
     { "path": "${MUSIC}/Music", "name": "Music", "hint": "music" },
-    { "path": "${MUSIC}/Audiobooks", "name": "Audiobooks", "hint": "audiobooks" }
+    { "path": "${MUSIC}/Audiobooks", "name": "Audiobooks", "hint": "audiobooks" }${KIDS_MUSIC_ROOTS}
   ]
 }
 JSON

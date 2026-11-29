@@ -47,7 +47,7 @@ struct FolderPickerSheet: View {
                 if purpose == .importFolder {
                     pick(chosen, mode, false)
                 } else {
-                    pick(chosen, hint, forKids && hint != "music" && hint != "audiobooks")
+                    pick(chosen, hint, forKids)
                 }
                 dismiss()
             }
@@ -115,9 +115,11 @@ struct FolderPickerSheet: View {
                             }
                             .accessibilityIdentifier("browse.kind")
                             Toggle("For the Children", isOn: $forKids)
-                                .disabled(hint == "music" || hint == "audiobooks")
                         } footer: {
-                            Text("This folder is added. Lobby only reads it. Folders for the children show in their part of the library.")
+                            Text(
+                                hint == "music" || hint == "audiobooks"
+                                    ? "This folder is added. Lobby only reads it. Music and stories for the children show in For Kids, and are all a child hears until a grown-up chooses otherwise."
+                                    : "This folder is added. Lobby only reads it. Folders for the children show in their part of the library.")
                         }
                     case .importFolder:
                         Section {

@@ -1613,6 +1613,15 @@ export const migrations: Migration[] = [
   },
   {
     version: 32,
+    name: "kids music folders",
+    sql: `
+      -- A music or audiobook folder whose roots entry is in a Kids group (docs/decisions.md,
+      -- "Music and stories can be for the children"). It follows the settings, never the drive.
+      alter table music_source add column kids integer not null default 0 check (kids in (0, 1));
+    `,
+  },
+  {
+    version: 33,
     name: "kids ask from rest",
     sql: `
       -- An answer to a child that asked while Lobby was resting lifts the rest for its length

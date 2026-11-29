@@ -13,9 +13,10 @@ extension AppModel {
     /// Stories and the films of the same name that this viewer has. A child's are only what
     /// it may see.
     var storyFilms: StoryFilms {
-        guard music.isAvailable, !music.catalogue.books.isEmpty else { return StoryFilms(books: [], films: []) }
+        let books = (showsKidsScreens ? kidsMusic : music.catalogue).books
+        guard music.isAvailable, !books.isEmpty else { return StoryFilms(books: [], films: []) }
         let films = (showsKidsScreens ? kidsLibrary.catalogue : catalogue).items(ofKind: .movie)
-        return StoryFilms(books: music.catalogue.books.values, films: films)
+        return StoryFilms(books: books.values, films: films)
     }
 
     /// The film of a story, where it may be opened: for a child only while it may look at
@@ -38,25 +39,64 @@ extension AppModel {
         return StoryPlace(book: book, progress: music.bookProgress[book.id], playingMs: playing)
     }
 
-    /// Plays a story from where this viewer was, and shows the player.
-    func listen(to book: MusicBook) {
+    /// Plays a story from where this viewer was. The page stays where it is: the mini player
+    /// shows what plays, and a tap on it opens the full player (`openPlayer()`).
+    /// - Parameter opensPlayer: Open the full player at once, as a television does.
+    func listen(to book: MusicBook, opensPlayer: Bool = false) {
         let player = music.player
         if player.book?.id == book.id {
             if !player.isPlaying { player.resume() }
         } else {
             player.play(book: book)
         }
-        player.showsNowPlaying = true
+        if opensPlayer { openPlayer() }
     }
 
-    /// Plays an album from its start, and shows the player.
-    func listen(to album: MusicAlbum) {
+    /// Plays an album from its start, in place (see `listen(to:opensPlayer:)`).
+    func listen(to album: MusicAlbum, opensPlayer: Bool = false) {
         music.play(album: album)
+        if opensPlayer { openPlayer() }
+    }
+
+    /// The button of a story's page: starts it, or pauses and resumes it while it is the one playing.
+    func togglePlayback(of book: MusicBook) {
+        let player = music.player
+        if player.isCurrent(book: book) {
+            player.togglePlay()
+        } else {
+            player.play(book: book)
+        }
+    }
+
+    /// The button of an album's page: starts it, or pauses and resumes it while it is the one playing.
+    func togglePlayback(of album: MusicAlbum) {
+        let player = music.player
+        if player.isCurrent(album: album.id) {
+            player.togglePlay()
+        } else {
+            music.play(album: album)
+        }
+    }
+
+    /// The full player: only the mini player's tap opens it, besides a television.
+    func openPlayer() {
+        guard music.player.isActive else { return }
         music.player.showsNowPlaying = true
     }
 
     /// The stories this viewer began, the latest first.
     var continueListening: [MusicBook] {
         music.isAvailable ? music.catalogue.continueListening(music.bookProgress) : []
+    }
+
+    /// The music the kids screens show: the folders marked for the children when the household
+    /// has any and a grown-up did not choose the child's libraries by hand, else all of it.
+    var kidsMusic: MusicCatalogue {
+        kidsControl.hearsOnlyKidsMusic ? music.catalogue.forKids : music.catalogue
+    }
+
+    /// The stories a child began, within what they may hear.
+    var kidsContinueListening: [MusicBook] {
+        music.isAvailable ? kidsMusic.continueListening(music.bookProgress) : []
     }
 }

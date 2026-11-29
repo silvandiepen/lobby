@@ -139,11 +139,12 @@ struct KidsBanner: View {
 /// The regular app's Play, larger.
 struct KidsPlayButton: View {
     let title: String
+    var symbol = AppSymbol.play
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: AppSymbol.play)
+            Label(title, systemImage: symbol)
                 .font(.title2.weight(.bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

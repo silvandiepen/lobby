@@ -117,6 +117,12 @@ const bedtime: PlanBlock = {
   label: "Bedtime",
 };
 
+const sourceNamed = (name: string): string =>
+  db.get<{ id: string }>("select id from music_source where name = ?", [name])?.id ?? "";
+const trackOf = (source: string): string =>
+  db.get<{ id: string }>("select id from music_track where source_id = ?", [sourceNamed(source)])
+    ?.id ?? "";
+
 beforeAll(() => {
   files = makeTempDir("lobby-kids-control-files-");
   makeVideo(join(files, "Films/Balloon (2009)/Balloon (2009).mp4"), { seed: 1 });
@@ -124,6 +130,9 @@ beforeAll(() => {
   makeVideo(join(files, "Late/Scary (1999)/Scary (1999).mp4"), { seed: 3 });
   makeAudio(join(files, "Music/Band/Album/1.flac"), {
     tags: { title: "Song", artist: "Band", album: "Album", track: "1" },
+  });
+  makeAudio(join(files, "Little/Tiny Band/Lullabies/1.flac"), {
+    tags: { title: "Sleep", artist: "Tiny Band", album: "Lullabies", track: "1" },
   });
 }, 60_000);
 afterAll(() => {
@@ -151,7 +160,10 @@ beforeEach(async () => {
   music = new MusicLibrary(db, {
     dataDir: join(dir, "data"),
     music: {
-      roots: [{ path: join(dir, "Music"), name: "Music", hint: "music" }],
+      roots: [
+        { path: join(dir, "Music"), name: "Music", hint: "music", kids: false },
+        { path: join(dir, "Little"), name: "Little", hint: "music", kids: false },
+      ],
       cacheDir: join(dir, "music-cache"),
       maxCacheGb: 1,
       minFreeGb: 0,
@@ -1042,8 +1054,8 @@ describe("the grown-ups' answers", () => {
   });
 
   it("plays only the music libraries chosen for the child", async () => {
-    const source = db.get<{ id: string }>("select id from music_source")?.id ?? "";
-    const track = db.get<{ id: string }>("select id from music_track")?.id ?? "";
+    const source = sourceNamed("Music");
+    const track = trackOf("Music");
     await setPlan({ musicSourceIds: [source] });
     expect((await call(tablet.token, "GET", `/v1/music/tracks/${track}/content`)).status).toBe(200);
     await setPlan({ musicSourceIds: [] });
@@ -1053,7 +1065,152 @@ describe("the grown-ups' answers", () => {
       "GET",
       "/v1/me/kids",
     );
-    expect(libraries.body.musicLibraries.map((one) => one.id)).toEqual([source]);
+    expect(libraries.body.musicLibraries.map((one) => one.id).sort()).toEqual(
+      [source, sourceNamed("Little")].sort(),
+    );
+  });
+
+  describe("music folders for the children", () => {
+    const play = async (track: string): Promise<number> =>
+      (await call(tablet.token, "GET", `/v1/music/tracks/${track}/content`)).status;
+    const markLittle = (kids: boolean): void => {
+      music.scanner.syncSources([
+        { path: join(dir, "Music"), name: "Music", hint: "music", kids: false },
+        { path: join(dir, "Little"), name: "Little", hint: "music", kids },
+      ]);
+    };
+
+    it("keeps everything for a child while no folder is marked", async () => {
+      expect(await play(trackOf("Music"))).toBe(200);
+      expect(await play(trackOf("Little"))).toBe(200);
+    });
+
+    it("lets a child hear only the marked folders by default", async () => {
+      markLittle(true);
+      expect(await play(trackOf("Little"))).toBe(200);
+      expect(await play(trackOf("Music"))).toBe(404);
+      const playback = (id: string): Promise<{ status: number }> =>
+        call(tablet.token, "POST", `/v1/music/tracks/${id}/playback`, {});
+      expect((await playback(trackOf("Music"))).status).toBe(404);
+      expect((await playback(trackOf("Little"))).status).not.toBe(404);
+      const me = await call<{ musicLibraries: { name: string; kids: boolean }[] }>(
+        tablet.token,
+        "GET",
+        "/v1/me/kids",
+      );
+      expect(me.body.musicLibraries.map((one) => [one.name, one.kids])).toEqual([
+        ["Little", true],
+        ["Music", false],
+      ]);
+    });
+
+    it("lets a grown-up's explicit choice win over the marks", async () => {
+      markLittle(true);
+      await setPlan({ musicSourceIds: [sourceNamed("Music")] });
+      expect(await play(trackOf("Music"))).toBe(200);
+      expect(await play(trackOf("Little"))).toBe(404);
+      await setPlan({ musicSourceIds: [] });
+      expect(await play(trackOf("Little"))).toBe(404);
+    });
+
+    it("lists, shows and draws only what the child may hear", async () => {
+      interface Page {
+        albums: { id: string; title: string; coverId: string | null }[];
+        tracks: { id: string; albumId: string | null }[];
+        artists: { id: string; name: string }[];
+        cursor: string;
+      }
+      const library = async (token: string, cursor?: string): Promise<Page> =>
+        (
+          await call<Page>(
+            token,
+            "GET",
+            `/v1/music/library${cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`}`,
+          )
+        ).body;
+      const albumOf = (page: Page, title: string): string => {
+        const found = page.albums.find((one) => one.title === title);
+        if (!found) throw new Error(`no album ${title}`);
+        return found.id;
+      };
+      const grownUp = await library(admin.token);
+      const grownUpAlbum = albumOf(grownUp, "Album");
+      const littleAlbum = albumOf(grownUp, "Lullabies");
+      const grownUpArtist = grownUp.artists.find((one) => one.name === "Band")?.id ?? "";
+      const grownUpTrack = trackOf("Music");
+
+      // With nothing marked the child sees everything, as before folders could be marked.
+      expect((await library(tablet.token)).albums.map((one) => one.title).sort()).toEqual([
+        "Album",
+        "Lullabies",
+      ]);
+
+      markLittle(true);
+      const seen = await library(tablet.token);
+      expect(seen.albums.map((one) => one.title)).toEqual(["Lullabies"]);
+      expect(seen.tracks.map((one) => one.albumId)).toEqual([littleAlbum]);
+      expect(seen.artists.map((one) => one.name)).toEqual(["Tiny Band"]);
+      // A grown-up still sees all of it.
+      expect((await library(admin.token)).albums).toHaveLength(2);
+
+      const get = async (token: string, path: string): Promise<number> =>
+        (await call(token, "GET", path)).status;
+      expect(await get(tablet.token, `/v1/music/albums/${littleAlbum}`)).toBe(200);
+      expect(await get(tablet.token, `/v1/music/albums/${grownUpAlbum}`)).toBe(404);
+      expect(await get(tablet.token, `/v1/music/artists/${grownUpArtist}`)).toBe(404);
+      expect(await get(tablet.token, `/v1/music/tracks/${grownUpTrack}`)).toBe(404);
+      const cover = grownUp.albums.find((one) => one.id === grownUpAlbum)?.coverId;
+      if (cover) expect(await get(tablet.token, `/v1/music/covers/${cover}`)).toBe(404);
+      expect(await get(admin.token, `/v1/music/albums/${grownUpAlbum}`)).toBe(200);
+
+      // A cursor from before the folders were marked starts over: nothing stale comes along.
+      const before = grownUp.cursor;
+      const again = await library(tablet.token, before);
+      expect(again.albums.map((one) => one.title)).toEqual(["Lullabies"]);
+
+      // An explicit choice shows its folders and no others.
+      await setPlan({ musicSourceIds: [sourceNamed("Music")] });
+      const chosen = await library(tablet.token);
+      expect(chosen.albums.map((one) => one.title)).toEqual(["Album"]);
+      await setPlan({ musicSourceIds: [] });
+      expect((await library(tablet.token)).albums).toEqual([]);
+    });
+
+    it("resets the music cursor between all folders and an empty selection", async () => {
+      interface Page {
+        cursor: string;
+        reset: boolean;
+        tracks: unknown[];
+      }
+      const library = async (cursor?: string): Promise<Page> =>
+        (
+          await call<Page>(
+            tablet.token,
+            "GET",
+            "/v1/music/library" +
+              (cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`),
+          )
+        ).body;
+      const all = await library();
+      expect(all.tracks).toHaveLength(2);
+
+      await setPlan({ musicSourceIds: [] });
+      const empty = await library(all.cursor);
+      expect(empty.reset).toBe(true);
+      expect(empty.tracks).toEqual([]);
+
+      await setPlan({ musicSourceIds: null });
+      const restored = await library(empty.cursor);
+      expect(restored.reset).toBe(true);
+      expect(restored.tracks).toHaveLength(2);
+    });
+
+    it("goes back to everything when the mark is taken away", async () => {
+      markLittle(true);
+      expect(await play(trackOf("Music"))).toBe(404);
+      markLittle(false);
+      expect(await play(trackOf("Music"))).toBe(200);
+    });
   });
 });
 

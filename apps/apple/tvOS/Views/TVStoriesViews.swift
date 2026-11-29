@@ -15,9 +15,9 @@ struct TVKidsStories: View {
 
     var body: some View {
         let music = app.music
-        let books = music.isAvailable ? music.catalogue.sortedBooks : []
-        let albums = music.isAvailable ? music.catalogue.sortedAlbums : []
-        let begun = app.continueListening
+        let books = music.isAvailable ? app.kidsMusic.sortedBooks : []
+        let albums = music.isAvailable ? app.kidsMusic.sortedAlbums : []
+        let begun = app.kidsContinueListening
         ScrollView {
             LazyVStack(alignment: .leading, spacing: TVMetrics.shelfGap) {
                 HStack(spacing: AppTheme.Space.l) {
@@ -36,7 +36,7 @@ struct TVKidsStories: View {
                     TVShelf(title: "Keep listening") {
                         ForEach(begun) { book in
                             Button {
-                                app.listen(to: book)
+                                app.listen(to: book, opensPlayer: true)
                             } label: {
                                 TVStoryCover(title: book.title, coverID: book.coverId, fraction: app.storyPlace(book).fraction, plays: true)
                             }
@@ -62,7 +62,7 @@ struct TVKidsStories: View {
                     section("Music") {
                         ForEach(albums) { album in
                             Button {
-                                app.listen(to: album)
+                                app.listen(to: album, opensPlayer: true)
                             } label: {
                                 TVStoryCover(title: album.title, coverID: album.coverId, fraction: nil, plays: true)
                             }
@@ -141,7 +141,7 @@ struct TVKidsStory: View {
     @FocusState private var playIsFocused: Bool
 
     var body: some View {
-        if let book = app.music.book(storyID) {
+        if let book = app.kidsMusic.books[storyID] {
             let place = app.storyPlace(book)
             HStack(alignment: .center, spacing: 100) {
                 MusicCoverTV(coverID: book.coverId, size: 600)
@@ -161,7 +161,7 @@ struct TVKidsStory: View {
                         Text("\(MusicTime.long(left)) left").font(.headline)
                     }
                     Button {
-                        app.listen(to: book)
+                        app.listen(to: book, opensPlayer: true)
                     } label: {
                         Label(place.label, systemImage: AppSymbol.play).frame(minWidth: 300)
                     }
@@ -180,7 +180,7 @@ struct TVKidsStory: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .artworkBackground(book.coverId.map(Artwork.musicCover), kids: true)
             .defaultFocus($playIsFocused, true)
-            .onPlayPauseCommand { app.listen(to: book) }
+            .onPlayPauseCommand { app.listen(to: book, opensPlayer: true) }
         } else {
             TVDeadEnd(title: "Nothing here right now", symbol: AppSymbol.stories, text: "")
         }

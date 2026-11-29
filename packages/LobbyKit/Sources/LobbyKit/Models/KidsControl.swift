@@ -266,11 +266,23 @@ public struct KidsMusicLibrary: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var name: String
     public var hint: String?
+    /// A manager marked this folder for the children. Nil from a server from before that.
+    public var kids: Bool?
+    public var isForKids: Bool { kids ?? false }
 
-    public init(id: String, name: String, hint: String? = nil) {
+    public init(id: String, name: String, hint: String? = nil, kids: Bool? = nil) {
         self.id = id
         self.name = name
         self.hint = hint
+        self.kids = kids
+    }
+}
+
+extension KidsMusicLibrary {
+    /// Whether a child hears only the music folders marked for the children: the household has
+    /// some, and a grown-up did not choose the child's music libraries by hand (D-073).
+    public static func hearsOnlyKidsMusic(chosen: [String]?, libraries: [KidsMusicLibrary]) -> Bool {
+        chosen == nil && libraries.contains(where: \.isForKids)
     }
 }
 

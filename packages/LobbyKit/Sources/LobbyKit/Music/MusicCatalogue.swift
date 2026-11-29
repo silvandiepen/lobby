@@ -57,6 +57,28 @@ public struct MusicCatalogue: Hashable, Sendable {
         albums.values.sorted { ($0.addedAt, $0.id) > ($1.addedAt, $1.id) }
     }
 
+    // MARK: For the children
+
+    /// The songs, albums and stories of folders marked for the children, in the same orders as
+    /// everything else: what the grown-up Music's "For Kids" section shows.
+    public var kidsAlbums: [MusicAlbum] { sortedAlbums.filter(\.isForKids) }
+    public var kidsBooks: [MusicBook] { sortedBooks.filter(\.isForKids) }
+    public var kidsSongs: [MusicTrack] { sortedSongs.filter(\.isForKids) }
+
+    /// Whether any folder is marked for the children and has something in it.
+    public var hasKidsMusic: Bool {
+        albums.values.contains(where: \.isForKids) || books.values.contains(where: \.isForKids)
+            || tracks.values.contains(where: \.isForKids)
+    }
+
+    /// The music a child hears when only the folders marked for them count: only what is from
+    /// those folders. Artists stay, so an album's artist is still there.
+    public var forKids: MusicCatalogue {
+        MusicCatalogue(
+            artists: Array(artists.values), albums: albums.values.filter(\.isForKids),
+            tracks: tracks.values.filter(\.isForKids), books: books.values.filter(\.isForKids))
+    }
+
     /// An album's tracks, as the sleeve has them.
     public func tracks(ofAlbum albumID: String) -> [MusicTrack] {
         tracks.values.filter { $0.albumId == albumID }.sorted(by: MusicTrack.albumOrder)
