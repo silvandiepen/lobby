@@ -802,3 +802,13 @@ Context: "In the music category we also need a section for kids." The home serve
 **The grown-up Music has a For Kids place** (a shelf on its front page, a pill on a phone and a row in the sidebar of an iPad or Mac, only while a folder is marked): Play and Shuffle for the songs, then the albums and stories. It is one place for what a grown-up wants to give a child, not a second library: the same covers, pages and players.
 
 Rejected: a second flag per album (a folder is the unit a household already thinks in); hiding unmarked music from kids with no mark at all (a household without marks would lose its music silently); marking by the folder's name (the group is the existing word).
+
+## D-074 A woken TV keeps being asked to open Lobby, and the Apple TV keeps its icon
+
+Context: two reports from the real TV. Play On woke it and stopped on tvOS's own "Who is watching?", and after a profile was chosen by hand the film never came (LOBBY-124). And a film from the kids' section changed the Apple TV's icon to the kids icon (LOBBY-123).
+
+**The held play was never the part that broke; Lobby not opening was.** The server keeps the play for three minutes (D-056) and sends it the moment Lobby is open, also over Lobby's own "who is watching" (the TV app plays as the viewer the play names, and a viewer chosen by hand first changes nothing). What did not happen: Lobby was opened once, before the profile picker had a chance, and one select at six seconds did not always take. tvOS does not bring an app to the front after a profile is chosen by hand, so no Lobby ever announced itself and the held play had nobody to go to.
+
+**While a play waits and Lobby is not open, the server opens Lobby again every few seconds** (`reopenMs`, 8 s), through the helper's new `open`: `launch_app`, no button. Select is still pressed at most once a wake. It stops when Lobby is open, the play is sent, cancelled or over. Rejected: pressing select again (it would choose a viewer inside Lobby, or on the wrong screen), and a longer wait on the phone.
+
+**The Apple TV never changes its icon.** A play from a phone makes the TV the viewer that asked, and a child asking is kids mode on the TV (D-054); the icon followed kids mode (D-070) and tvOS announces each change with an alert. A film should not do that. On tvOS the wanted icon is always the primary (one change back for a TV that still shows the kids icon from an older version), and the "Kids Icon in Kids Mode" switch is gone from the TV's viewer page. iPhone, iPad and Mac keep it.

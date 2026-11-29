@@ -129,6 +129,12 @@ const ops: Record<string, (request: Request) => Promise<object> | object> = {
     if (!tv) return no("not_found", "That Apple TV was not found on the network.");
     return { front: null, selected: true, reason: null };
   },
+  // Opens the app again, no button. The test plays the TV.
+  open: (request) => {
+    const tv = read().televisions.find((one) => one.id === request["device"]);
+    if (!tv) return no("not_found", "That Apple TV was not found on the network.");
+    return { front: null, selected: false, reason: null };
+  },
   speakers: () => ({ speakers: read().speakers ?? [] }),
   stream: async (request) => {
     const state = read();

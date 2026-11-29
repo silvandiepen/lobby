@@ -663,6 +663,14 @@ export function createApp(deps: AppDeps, entrance: "home" | "outside" = "home"):
             [itemId, JSON.stringify(state.titles)],
           ) !== undefined),
       lock: (profileId, deviceId) => control.lockWish(profileId, deviceId).wanted,
+      kidsIds: () =>
+        db
+          .all<{ id: string }>(
+            "select id from profile where deleted_at is null and kids_json is not null",
+          )
+          .map((one) => one.id),
+      glance: (profileId) => control.glance(profileId),
+      deciders: (profileId) => control.deciders(profileId, true).map((one) => one.id),
       // As the kids guard decides for a song this device asks for (kids/guard.ts).
       listening: (profileId, deviceId) => {
         const plan = control.plan(profileId);
@@ -823,7 +831,10 @@ export function createApp(deps: AppDeps, entrance: "home" | "outside" = "home"):
 
   app.put("/v1/me/push", async (c) => {
     const body = await readBody(c, MAX_SMALL_BODY);
-    if (!push || push.status().mode === "off") throw noPush();
+    if (!push || push.status().mode === "off") {
+      log.warn("A device wanted to register for push, but push is off on this server");
+      throw noPush();
+    }
     const environment = oneOf(body, "environment", ENVIRONMENTS);
     const deviceId = c.get("device").id;
     try {

@@ -17,6 +17,7 @@ Requests carry an "id" that comes back in the answer, and an "op":
   pair_cancel {pairing}                 -> {}
   wake        {device, app, pickProfile?} -> {"front", "selected", "reason"}  turns it on, opens the app
   pick        {device, app}             -> {"front", "selected", "reason"}    presses select once, opens the app again
+  open        {device, app}             -> {"front", "selected", "reason"}    opens the app, presses nothing
   unpair      {device}                  -> {"removed": bool}
 
   speakers    {timeout?, hosts?}        -> {"speakers": [Speaker]}
@@ -312,6 +313,17 @@ class Helper:
         try:
             await self.select_and_open(atv, app)
             return opened(await self.in_front(atv, app), True)
+        finally:
+            await self.close(atv)
+
+    async def op_open(self, request):
+        """Opens the app again, with no button: for a TV whose person chose a profile by hand."""
+        device = text(request, "device")
+        app = text(request, "app")
+        atv = await self.connected(device)
+        try:
+            await asyncio.wait_for(atv.apps.launch_app(app), CONNECT_SECONDS)
+            return opened(await self.in_front(atv, app), False)
         finally:
             await self.close(atv)
 

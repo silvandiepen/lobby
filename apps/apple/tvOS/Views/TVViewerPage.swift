@@ -11,7 +11,6 @@ struct TVViewerPage: View {
     @State private var confirmsSignOut = false
     @State private var picking: Profile?
     @State private var question = ViewerQuestion.eachTime
-    @AppStorage(KidsIconRule.settingKey) private var kidsIconIsOn = true
     @FocusState private var switchIsFocused: Bool
 
     var body: some View {
@@ -124,12 +123,6 @@ struct TVViewerPage: View {
                         "Use the Direct Connection",
                         isOn: Binding(get: { app.usesDirect }, set: { uses in Task { await app.setUsesDirect(uses) } }))
                 }
-                // The sparkle door on the Home Screen while a kid is the viewer. The grown-ups' to set.
-                if !app.isKidsMode {
-                    Toggle("Kids Icon in Kids Mode", isOn: $kidsIconIsOn)
-                        .accessibilityIdentifier("viewer.kidsIcon")
-                }
-
                 row {
                     Button {
                         Task { await app.refresh() }

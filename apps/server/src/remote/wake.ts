@@ -28,6 +28,11 @@ export interface WakeTimings {
   openMs: number;
   /** How often to look. */
   lookMs: number;
+  /**
+   * While a play waits and Lobby is still not open, how often Lobby is opened again (never with
+   * select): the person who picks a profile by hand finds Lobby coming up on its own.
+   */
+  reopenMs?: number;
   /** How long a play waits for the TV; null: `remote.wake.holdPlaySeconds`. */
   holdPlayMs: number | null;
   /** How long a wake waits for the helper, which may be starting or starting again. */
@@ -39,6 +44,7 @@ export const WAKE_TIMINGS: WakeTimings = {
   openMs: 20_000,
   lookMs: 250,
   holdPlayMs: null,
+  reopenMs: 8_000,
 };
 
 /** What the helper said of a wake. */
@@ -147,6 +153,9 @@ export class WakeService {
   private stopped = false;
   /** Whether Lobby is open in front on that device; set by the server, from the live channel. */
   isOpen: (deviceId: string) => boolean = () => false;
+  /** Whether a play waits for that device; set by the server, from the live channel. */
+  hasHeldPlay: (deviceId: string) => boolean = () => false;
+  private readonly reopening = new Set<string>();
 
   constructor(options: WakeOptions) {
     this.options = options;
@@ -559,6 +568,35 @@ export class WakeService {
       selected,
     });
     tell("not_open", "timeout");
+    void this.keepOpening(televisionId, deviceId);
+  }
+
+  /**
+   * Lobby did not come up, and a play waits: tvOS is probably still on "who is watching", where
+   * the app that was opened is not brought up after a profile is chosen by hand. Opening it again
+   * now and then (an open, never a button) makes the film start by itself right after the pick,
+   * until the play is over.
+   */
+  private async keepOpening(televisionId: string, deviceId: string): Promise<void> {
+    if (this.reopening.has(televisionId)) return;
+    this.reopening.add(televisionId);
+    try {
+      const every = this.timings.reopenMs ?? WAKE_TIMINGS.reopenMs ?? 8_000;
+      for (;;) {
+        await new Promise((done) => setTimeout(done, every));
+        if (this.stopped || this.isOpen(deviceId) || !this.hasHeldPlay(deviceId)) return;
+        const helper = this.helper;
+        const app = this.config?.app;
+        if (!helper?.isUp || !app) return;
+        try {
+          await this.ask(helper, "open", { device: televisionId, app }, WAKE_TIMEOUT_MS);
+        } catch (error) {
+          log.warn("Opening Lobby again on an Apple TV failed", { problem: errorMessage(error) });
+        }
+      }
+    } finally {
+      this.reopening.delete(televisionId);
+    }
   }
 
   /** Whether Lobby opens on the device within `ms`. */

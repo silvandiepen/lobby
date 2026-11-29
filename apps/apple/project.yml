@@ -328,6 +328,8 @@ targets:
           - Views/Library
           - Views/Manage
           - Views/Kids
+          # Siri and Shortcuts for a kid's mode: grown-ups' devices.
+          - Intents
           # Grown-ups answer children's questions on their phone, iPad or Mac.
           - Views/KidsQuestions
           - Services/GrownUpGate.swift
@@ -411,6 +413,7 @@ targets:
           # models are not in the TV app. Tests of a single such screen elsewhere are `#if !os(tvOS)`.
           - HouseholdsTests.swift
           - OutsideTests.swift
+          - KidModeTests.swift
       - TVTests
     dependencies:
       - target: LobbyTV
