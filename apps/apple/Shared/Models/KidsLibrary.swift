@@ -80,7 +80,7 @@ struct KidsLibrary: Equatable, Sendable {
         let everything = catalogue.items.filter { Shelves.topLevelKinds.contains($0.kind) }
         banner = builder.banner(of: everything)
         let shown = Set(banner.map(\.id))
-        new = Array(builder.newest(everything).filter { !shown.contains($0.id) }.prefix(12))
+        new = builder.newest(everything).filter { !shown.contains($0.id) }
         let byID = Dictionary(everything.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // Their own first; then what the others watch.
         let mine = BrowseBuilder.played(by: [progress], in: catalogue)
