@@ -244,6 +244,13 @@ struct MusicRealServerTests {
         player.play(book: book)
         try await until("it resumes") { !player.isLoading && player.bookPositionMs != nil }
         #expect(abs((player.bookPositionMs ?? 0) - kept) < 2_000)
+
+        player.pause()
+        app.listen(to: book, fromBeginning: true)
+        try await until("it plays from the beginning") { player.isPlaying && !player.isLoading }
+        #expect(player.currentChapterIndex == 0)
+        #expect((player.bookPositionMs ?? -1) >= 0 && (player.bookPositionMs ?? 10_000) < 2_000)
+        #expect(!player.showsNowPlaying)
     }
 
     @Test func playingFromAPageStaysOnThePageAndOnlyTheMiniPlayerOpensTheFullOne() async throws {

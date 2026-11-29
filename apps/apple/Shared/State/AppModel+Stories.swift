@@ -38,15 +38,14 @@ extension AppModel {
         return StoryPlace(book: book, progress: music.bookProgress[book.id], playingMs: playing)
     }
 
-    /// Plays a story from where this viewer was. The page stays where it is: the mini player
-    /// shows what plays, and a tap on it opens the full player (`openPlayer()`).
+    /// Plays a story in place, using the saved position by default.
     /// - Parameter opensPlayer: Open the full player at once, as a television does.
-    func listen(to book: MusicBook, opensPlayer: Bool = false) {
+    func listen(to book: MusicBook, fromBeginning: Bool = false, opensPlayer: Bool = false) {
         let player = music.player
-        if player.book?.id == book.id {
+        if !fromBeginning, player.book?.id == book.id {
             if !player.isPlaying { player.resume() }
         } else {
-            player.play(book: book)
+            player.play(book: book, fromBeginning: fromBeginning)
         }
         if opensPlayer { openPlayer() }
     }

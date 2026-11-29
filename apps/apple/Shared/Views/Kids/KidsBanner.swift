@@ -140,6 +140,7 @@ struct KidsBanner: View {
 struct KidsPlayButton: View {
     let title: String
     var symbol = AppSymbol.play
+    var horizontalPadding: CGFloat = 44
     let action: () -> Void
 
     var body: some View {
@@ -149,7 +150,7 @@ struct KidsPlayButton: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(KidsTheme.onPlay)
-                .padding(.horizontal, 44)
+                .padding(.horizontal, horizontalPadding)
                 .frame(minHeight: 68)
                 .background(KidsTheme.play, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

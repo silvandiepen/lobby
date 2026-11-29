@@ -254,8 +254,7 @@ private struct KidsKeepListeningCard: View {
     }
 }
 
-/// A story's page: the cover large, its name, who reads it and how long it is, one Play or
-/// Resume, Say it, and the film of the same name while the child may watch.
+/// A story's page shows its cover, playback actions, Say it, and the film when available.
 struct KidsStoryView: View {
     let storyID: String
     @Environment(AppModel.self) private var app
@@ -340,23 +339,15 @@ struct KidsStoryView: View {
                 }
                 .arrives(1)
             }
-            HStack(spacing: AppTheme.Space.l) {
-                let isThis = app.music.player.isCurrent(book: book)
-                let playing = isThis && app.music.player.isPlaying
-                KidsPlayButton(
-                    title: playing ? "Pause" : (isThis ? "Resume" : place.label),
-                    symbol: playing ? "pause.fill" : AppSymbol.play
-                ) {
-                    speaker.stop()
-                    app.togglePlayback(of: book)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppTheme.Space.s) {
+                    playbackButtons(book, place: place)
+                    sayIt(book)
                 }
-                .accessibilityLabel(playing ? "Pause \(book.title)" : "\(isThis ? "Resume" : place.label) \(book.title)")
-                .accessibilityIdentifier("kids.story.play")
-                KidsRoundButton(symbol: AppSymbol.sayIt, label: "Say it", size: 68, isSpeaking: speaker.isSpeaking) {
-                    speaker.say(book.title)
+                VStack(spacing: AppTheme.Space.s) {
+                    playbackButtons(book, place: place)
+                    sayIt(book)
                 }
-                .accessibilityHint("Says the title")
-                .accessibilityIdentifier("kids.sayIt")
             }
             .arrives(2)
             KidsSpeakerButtons(audio: .story(book))
@@ -370,6 +361,41 @@ struct KidsStoryView: View {
                 .arrives(3)
             }
         }
+    }
+
+    private func playbackButtons(_ book: MusicBook, place: StoryPlace) -> some View {
+        let player = app.music.player
+        let isCurrent = player.isCurrent(book: book)
+        let playing = isCurrent && player.isPlaying
+        let title = playing ? "Pause" : (isCurrent ? "Resume" : place.label)
+        return HStack(spacing: AppTheme.Space.s) {
+            KidsPlayButton(
+                title: title, symbol: playing ? "pause.fill" : AppSymbol.play,
+                horizontalPadding: title == "Resume" ? 24 : 44
+            ) {
+                speaker.stop()
+                app.togglePlayback(of: book)
+            }
+            .accessibilityLabel("\(title) \(book.title)")
+            .accessibilityIdentifier("kids.story.play")
+            if title == "Resume" {
+                KidsPlayButton(title: "Play", horizontalPadding: 24) {
+                    speaker.stop()
+                    app.listen(to: book, fromBeginning: true)
+                }
+                .accessibilityLabel("Play \(book.title)")
+                .accessibilityHint("Starts from the beginning")
+                .accessibilityIdentifier("kids.story.playFromBeginning")
+            }
+        }
+    }
+
+    private func sayIt(_ book: MusicBook) -> some View {
+        KidsRoundButton(symbol: AppSymbol.sayIt, label: "Say it", size: 68, isSpeaking: speaker.isSpeaking) {
+            speaker.say(book.title)
+        }
+        .accessibilityHint("Says the title")
+        .accessibilityIdentifier("kids.sayIt")
     }
 }
 

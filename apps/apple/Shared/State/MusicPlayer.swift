@@ -154,14 +154,14 @@ final class MusicPlayer {
         startCurrent(at: 0, playing: true)
     }
 
-    /// Plays a book from where this viewer was, or from the start of a chapter.
-    func play(book: MusicBook, chapter: Int? = nil) {
+    /// Plays a book from a chapter, from the beginning, or from the saved position.
+    func play(book: MusicBook, chapter: Int? = nil, fromBeginning: Bool = false) {
         finishListen(reachedEnd: false)
         saveBookPosition()
         let startMs: Int
         if let chapter, book.chapters.indices.contains(chapter) {
             startMs = book.chapters[chapter].startMs
-        } else if let progress = music.bookProgress[book.id], !progress.completed {
+        } else if !fromBeginning, let progress = music.bookProgress[book.id], !progress.completed {
             startMs = progress.positionMs
         } else {
             startMs = 0

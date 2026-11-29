@@ -331,7 +331,8 @@ household's audiobooks are **Stories** in the apps (D-067).
   covers with their names and how far the child is, then Music, whose albums play at once
   (`KidsStoriesViews.swift`, `tvOS/Views/TVStoriesViews.swift`).
 - **A story's page:** the cover large, the title, who reads it and how long it is, how much is
-  left, one **Play**, **Resume** or **Play again**, **Pause** while it is playing on iPhone, iPad or Mac, **Say it**, and **Watch the film** when the
+  left, **Play** from the beginning beside **Resume** when there is progress, **Play again** after
+  finishing, **Pause** while it is playing on iPhone, iPad or Mac, **Say it**, and **Watch the film** when the
   library has a film of the same name that the child may see and the screens show films now. A
   film's page has **Listen to the story** the other way, while the child may listen.
 - **The player.** On iPhone, iPad and Mac, listening starts on the current page. The listening bar

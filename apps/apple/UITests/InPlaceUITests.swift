@@ -82,6 +82,13 @@ final class InPlaceUITests: LobbyUITestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [paused], timeout: 10), .completed, "Play turns to Pause.")
         try await shoot("kids-story-playing")
 
+        play.tap()
+        let playFromBeginning = waitFor(app.buttons["kids.story.playFromBeginning"], "Play beside Resume")
+        XCTAssertTrue(play.wait(for: \.label, toEqual: "Resume The Brave Little Teapot", timeout: 5))
+        playFromBeginning.tap()
+        XCTAssertTrue(play.wait(for: \.label, toEqual: "Pause The Brave Little Teapot", timeout: 5))
+        XCTAssertFalse(element("kids.player").exists)
+
         element("kids.nowPlaying").tap()
         waitFor(element("kids.player"), "The kids player, from the bar")
         waitFor(app.buttons["kids.player.sleep"], "The sleep timer stays in the kids player")
