@@ -1037,7 +1037,11 @@ describe("the grown-ups' answers", () => {
     });
 
     it("resets the music cursor between all folders and an empty selection", async () => {
-      type Page = { cursor: string; reset: boolean; tracks: unknown[] };
+      interface Page {
+        cursor: string;
+        reset: boolean;
+        tracks: unknown[];
+      }
       const library = async (cursor?: string): Promise<Page> =>
         (
           await call<Page>(

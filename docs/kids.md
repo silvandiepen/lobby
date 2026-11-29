@@ -325,11 +325,16 @@ household's audiobooks are **Stories** in the apps (D-067).
 - **Where a child finds them.** While the mode allows listening, the kids bar has **Stories**
   (headphones) after Home, on iPhone, iPad and Mac, and a **Stories** place in the TV's sidebar. In
   **Only listening** that page is all the kids screens are: "Time to listen", with the child's
-  picture (and so the way out) at the top; on the TV the child's own page and Stories. Kids Home shows **Keep
-  listening** too. "There is nothing to listen to yet." when there is nothing.
-- **The page:** Keep listening (the stories begun, a tap goes on at once), the stories as big
-  covers with their names and how far the child is, then Music, whose albums play at once
-  (`KidsStoriesViews.swift`, `tvOS/Views/TVStoriesViews.swift`).
+  picture at the top. On Apple TV, use the child's own page or Stories.
+- **Kids Home on iPhone, iPad and Mac** has New, Stories and Albums. New can mix newly added
+  films, series, stories and albums the child may access. **See all** opens the full listing for a
+  row, including New whenever more entries are available. Apple TV keeps its existing Home and
+  Stories layout.
+- **The listening page** starts with Keep listening, which resumes stories already begun. On
+  iPhone, iPad and Mac, New follows when there is newly added audio. Then come Stories, with
+  covers and listening progress, and Music, whose albums play at once. Apple TV keeps the
+  Stories page without the New audio row. "There is nothing to listen to yet." appears when
+  there is nothing available.
 - **A story's page:** the cover large, the title, who reads it and how long it is, how much is
   left, **Play** from the beginning beside **Resume** when there is progress, **Play again** after
   finishing, **Pause** while it is playing on iPhone, iPad or Mac, **Say it**, and **Watch the film** when the

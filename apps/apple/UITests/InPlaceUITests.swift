@@ -160,4 +160,58 @@ final class InPlaceUITests: LobbyUITestCase {
             try await shoot("kids-player-\(name)")
         }
     }
+
+    // MARK: The kids overview
+
+    /// The kids Home has its rows (New, Stories, Albums, each with See all), and in Only listening
+    /// only the sound. With `build/inplace-look.json`, a picture of each.
+    func testTheKidsOverviewHasItsRows() async throws {
+        let servers = try TestServers.load()
+        XCUIDevice.shared.appearance = .dark
+        let manager = ManagerAPI(server: servers.paired)
+        guard try await manager.setKids([:], ofViewer: "Kids") else {
+            throw XCTSkip("This Lobby Server does not know kids viewers yet.")
+        }
+        addTeardownBlock {
+            try await manager.removeOtherDevices()
+            _ = try await manager.setKids(nil, ofViewer: "Kids")
+        }
+        if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
+        for (mode, prefix) in [("everything", "overview"), ("listening", "overview-listening")] {
+            try await manager.setKidsMode(mode, ofViewer: "Kids")
+            try await manager.removeOtherDevices()
+            launch()
+            try await pair(with: servers)
+            waitFor(app.buttons["profile.Kids"], "The viewer picker").tap()
+            if mode == "everything" {
+                waitFor(app.buttons["kids.tab.home"], "The kids Home", timeout: 60)
+                waitFor(element("kids.row.Stories"), "The Stories row", timeout: 60)
+                try await shoot(prefix)
+                XCTAssertTrue(element("kids.row.Albums").exists || scrolledToExists("kids.row.Albums"), "The Albums row")
+                try await shoot("\(prefix)-more")
+                // See all opens a grid of the same big tiles.
+                let seeAll = scrolledToButton("kids.seeAll.Stories")
+                seeAll.tap()
+                waitFor(element("kids.listing.stories"), "The stories grid")
+                waitFor(element("kids.story.The Brave Little Teapot"), "A story in the grid")
+                try await shoot("\(prefix)-see-all")
+            } else {
+                waitFor(element("kids.listening"), "Time to listen", timeout: 60)
+                XCTAssertFalse(app.buttons["kids.tab.movies"].exists, "No films in Only listening.")
+                try await shoot(prefix)
+            }
+        }
+    }
+
+    private func scrolledToExists(_ id: String) -> Bool {
+        for _ in 0..<6 where !element(id).exists { app.swipeUp(velocity: .slow) }
+        return element(id).exists
+    }
+
+    private func scrolledToButton(_ id: String) -> XCUIElement {
+        let button = app.buttons[id].firstMatch
+        for _ in 0..<8 where !button.exists || !button.isHittable { app.swipeDown(velocity: .slow) }
+        for _ in 0..<8 where !button.exists || !button.isHittable { app.swipeUp(velocity: .slow) }
+        return button
+    }
 }

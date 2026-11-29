@@ -137,6 +137,18 @@ struct ManagerAPI {
         return true
     }
 
+    /// What a kids viewer may do now, as the plan's default mode: "everything", "listening" or "nothing".
+    func setKidsMode(_ mode: String, ofViewer name: String) async throws {
+        let id = try await viewerID(name)
+        let plan: [String: Any] = ["defaultMode": mode, "music": true, "askStyle": "open", "blocks": [Any](), "places": [Any](), "musicSourceIds": NSNull()]
+        _ = try await request("PUT", "profiles/\(id)/kids/plan", body: ["plan": plan])
+    }
+
+    func turnOff(viewer name: String) async throws {
+        let id = try await viewerID(name)
+        _ = try await request("PUT", "profiles/\(id)/kids/override", body: ["mode": "nothing", "minutes": 30])
+    }
+
     func avatar(ofViewer name: String) async throws -> String? {
         try await viewers().first { $0.name == name }?.avatar
     }
