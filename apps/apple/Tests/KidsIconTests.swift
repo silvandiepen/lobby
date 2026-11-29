@@ -25,10 +25,10 @@ import Testing
     }
 
     @Test func wantsTheKidsIconOnlyInKidsModeWithTheSettingOn() {
-        #expect(KidsIconRule.wanted(isKidsMode: true, isOn: true) == .kids)
-        #expect(KidsIconRule.wanted(isKidsMode: true, isOn: false) == .primary)
-        #expect(KidsIconRule.wanted(isKidsMode: false, isOn: true) == .primary)
-        #expect(KidsIconRule.wanted(isKidsMode: false, isOn: false) == .primary)
+        #expect(KidsIconRule.wanted(isKidsMode: true, isOn: true, isTV: false) == .kids)
+        #expect(KidsIconRule.wanted(isKidsMode: true, isOn: false, isTV: false) == .primary)
+        #expect(KidsIconRule.wanted(isKidsMode: false, isOn: true, isTV: false) == .primary)
+        #expect(KidsIconRule.wanted(isKidsMode: false, isOn: false, isTV: false) == .primary)
     }
 
     @Test func anAppleTVNeverWantsTheKidsIcon() {
@@ -72,7 +72,7 @@ import Testing
 
     @Test func switchesToTheKidsIconOnceKidsModeLasts() async {
         let surface = FakeSurface()
-        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(20))
+        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(20), isTV: false)
         switcher.update(state(kids: true))
         #expect(surface.shown.isEmpty)
         await switcher.pending?.value
@@ -82,7 +82,7 @@ import Testing
     @Test func asksNothingWhenTheIconShowsAlready() async {
         let surface = FakeSurface()
         surface.current = .kids
-        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(1))
+        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(1), isTV: false)
         switcher.update(state(kids: true))
         #expect(switcher.pending == nil)
         surface.current = .primary
@@ -93,7 +93,7 @@ import Testing
 
     @Test func aMomentInKidsModeChangesNothing() async {
         let surface = FakeSurface()
-        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(50))
+        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(50), isTV: false)
         switcher.update(state(kids: true))
         let waiting = switcher.pending
         switcher.update(state(kids: false))
@@ -104,7 +104,7 @@ import Testing
 
     @Test func theSameWishKeepsItsPlaceInTheWait() async {
         let surface = FakeSurface()
-        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(20))
+        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(20), isTV: false)
         switcher.update(state(kids: true))
         let waiting = switcher.pending
         // Another change that wants the same icon does not start the wait again.
@@ -116,7 +116,7 @@ import Testing
 
     @Test func waitsForTheAppInFrontAndTheFilmToEnd() async {
         let surface = FakeSurface()
-        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(10))
+        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(10), isTV: false)
         switcher.update(state(kids: true, active: false))
         #expect(switcher.pending == nil)
         switcher.update(state(kids: true, playing: true))
@@ -135,7 +135,7 @@ import Testing
     @Test func aGrownUpTakingOverBringsThePrimaryBack() async {
         let surface = FakeSurface()
         surface.current = .kids
-        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(10))
+        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(10), isTV: false)
         switcher.update(state(kids: false))
         await switcher.pending?.value
         #expect(surface.shown == [.primary])
@@ -143,7 +143,7 @@ import Testing
 
     @Test func theSettingOffKeepsOrRestoresThePrimary() async {
         let surface = FakeSurface()
-        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(10))
+        let switcher = KidsIconSwitcher(surface: surface, settle: .milliseconds(10), isTV: false)
         switcher.update(state(kids: true, on: false))
         #expect(switcher.pending == nil)
         surface.current = .kids
@@ -155,7 +155,7 @@ import Testing
     @Test func doesNothingWhereTheIconCannotChange() {
         let surface = FakeSurface()
         surface.canSwitch = false
-        let switcher = KidsIconSwitcher(surface: surface, settle: .zero)
+        let switcher = KidsIconSwitcher(surface: surface, settle: .zero, isTV: false)
         switcher.update(state(kids: true))
         #expect(switcher.pending == nil)
     }
