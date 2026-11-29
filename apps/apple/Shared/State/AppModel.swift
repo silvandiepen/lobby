@@ -832,8 +832,12 @@ final class AppModel {
             places.stop()
             return kidsControl.reset()
         }
+        let child = device.kidsProfileId ?? activeProfile?.id
         do {
-            let me = try await client.kidsMe(profileID: isBoundToKids ? nil : activeProfile?.id)
+            let me = try await client.kidsMe(profileID: isBoundToKids ? nil : child)
+            guard isKidsMode, me.profileId == child, child == (self.device?.kidsProfileId ?? activeProfile?.id),
+                self.device?.id == device.id
+            else { return }
             kidsTurnOff.note(serverTime: me.serverTime)
             kidsControl.update(me, deviceID: device.id)
         } catch let error as LobbyError {
@@ -852,14 +856,13 @@ final class AppModel {
             if !isKidsMode { return kidsGlances[profileID] = now }
             guard isKidsMode, profileID == (device?.kidsProfileId ?? activeProfile?.id) else { return }
             let before = kidsControl.screen
-            let countdownChanged = kidsControl.now?.countdown != now.countdown
             if let servedAt = now.servedAt { kidsTurnOff.note(serverTime: servedAt) }
             kidsControl.heard(now)
             await kidsModeChanged()
             let lockChanged = kidsControl.heard(lock: lock)
             if lockChanged { await applyKidsLock() }
-            // Keep the signed offline copy in step with the switch or countdown.
-            if lockChanged || countdownChanged, let client = liveClient {
+            // The event also announces changes to the child's music folders.
+            if let client = liveClient {
                 await refreshKidsControl(using: client)
             }
             // Films come back: fetch what there is.
@@ -896,7 +899,13 @@ final class AppModel {
                 await player.close()
             }
         }
-        if kidsControl.now?.at.listening == false { music.player.stop() }
+        let queued = music.player.queue.entries
+        if kidsControl.now?.at.listening == false {
+            music.player.stop()
+        } else if !isBoundToKids, !queued.isEmpty {
+            let allowed = kidsMusic.tracks
+            if queued.contains(where: { allowed[$0.trackID] == nil }) { music.player.stop() }
+        }
         // Music for a kids viewer, where the plan lets it listen.
         let listens = kidsControl.now?.at.listening == true
         if music.kidsMayListen != listens {
@@ -1621,6 +1630,7 @@ final class AppModel {
         popular = await environment.popularStore.popular(kidsOnly: isKidsMode)
         await rebuildShelves()
         phase = .library
+        if profile.kids != nil, let client = liveClient { await refreshKidsControl(using: client) }
         await syncProgress()
     }
 

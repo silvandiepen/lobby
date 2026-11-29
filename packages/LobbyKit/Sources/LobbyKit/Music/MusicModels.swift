@@ -167,6 +167,8 @@ public struct MusicTrack: Codable, Hashable, Sendable, Identifiable {
     /// Both nil for a loose track.
     public var albumId: String?
     public var bookId: String?
+    /// Absent in a catalogue from an older server.
+    public var sourceId: String?
     public var disc: Int?
     public var track: Int?
     public var year: Int?
@@ -190,7 +192,7 @@ public struct MusicTrack: Codable, Hashable, Sendable, Identifiable {
         albumId: String? = nil, bookId: String? = nil, disc: Int? = nil, track: Int? = nil, year: Int? = nil,
         genres: [String] = [], composers: [String] = [], durationMs: Int?, chapters: [MusicChapter] = [],
         replayGain: ReplayGain? = nil, coverId: String? = nil, mbid: String? = nil, addedAt: Date,
-        available: Bool = true, file: MusicFile, kids: Bool? = nil
+        available: Bool = true, file: MusicFile, kids: Bool? = nil, sourceId: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -199,6 +201,7 @@ public struct MusicTrack: Codable, Hashable, Sendable, Identifiable {
         self.artistIds = artistIds
         self.albumId = albumId
         self.bookId = bookId
+        self.sourceId = sourceId
         self.disc = disc
         self.track = track
         self.year = year

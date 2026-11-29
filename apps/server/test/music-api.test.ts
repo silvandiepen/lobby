@@ -71,6 +71,26 @@ async function prepared(id: string, body: Record<string, unknown>): Promise<Play
   throw new Error("never ready");
 }
 
+it("refreshes older music caches and includes each track's source", async () => {
+  interface Page {
+    cursor: string;
+    reset: boolean;
+    tracks: ApiTrack[];
+  }
+  const page = await f.call<Page>("GET", "/v1/music/library");
+  const legacy = (
+    JSON.parse(Buffer.from(page.body.cursor, "base64url").toString()) as unknown[]
+  ).slice(0, 5);
+  const cursor = Buffer.from(JSON.stringify(legacy)).toString("base64url");
+  const refreshed = await f.call<Page>("GET", `/v1/music/library?cursor=${cursor}`);
+  expect(refreshed.body.reset).toBe(true);
+  const audio = refreshed.body.tracks.find((one) => one.title === "A");
+  const story = refreshed.body.tracks.find((one) => one.bookId !== null);
+  expect(audio?.sourceId).toBeTruthy();
+  expect(story?.sourceId).toBeTruthy();
+  expect(audio?.sourceId).not.toBe(story?.sourceId);
+});
+
 describe("authorisation", () => {
   it("asks for a paired device everywhere, and a manager for edits and status", async () => {
     const t = track("A").id;

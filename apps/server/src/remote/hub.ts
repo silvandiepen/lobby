@@ -150,6 +150,8 @@ export interface KidsHooks {
   deciders?: (profileId: string) => string[];
   /** Whether this device is to lock itself to Lobby while the child is in front. */
   lock?: (profileId: string, deviceId: string) => boolean;
+  /** Changes to the child's allowed music folders also notify its active devices. */
+  musicSelection?: (profileId: string) => { chosen: string[] | null; allowed: string[] | null };
   /**
    * Whether the child may listen now, on this device, and to which music libraries (null: all).
    * Null when music is off for it.
@@ -914,6 +916,7 @@ export class RemoteHub {
         now.waiting,
         now.until,
         now.countdown,
+        kids.musicSelection?.(child),
       ]);
       if (one.kidsTold === key) continue;
       one.kidsTold = key;

@@ -1484,6 +1484,16 @@ describe("the live channel and Play On", () => {
     expect(after?.data["now"]).toMatchObject({ mode: "listening", video: "none", listening: true });
   });
 
+  it("tells the child's device when only the music folder choice changes", async () => {
+    const events = listen(tablet.id, "tablet-1");
+    const changes = () => events.filter((one) => one.event === "kidsMode").length;
+    await settle();
+    const before = changes();
+    await setPlan({ musicSourceIds: [] });
+    await settle();
+    expect(changes()).toBe(before + 1);
+  });
+
   it("tells the child's device when its lock is switched, and a device that was away when it is back", async () => {
     const events = listen(tablet.id, "tablet-1");
     await settle();

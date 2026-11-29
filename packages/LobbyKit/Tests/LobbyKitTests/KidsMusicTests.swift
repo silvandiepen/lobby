@@ -13,10 +13,10 @@ import Testing
         MusicAlbum(id: id, title: title, artistCredit: "Band", artistIds: ["a"], trackCount: 1, durationMs: 60_000, addedAt: added, kids: kids)
     }
 
-    private func track(_ id: String, album: String? = nil, book: String? = nil, kids: Bool?) -> MusicTrack {
+    private func track(_ id: String, album: String? = nil, book: String? = nil, kids: Bool?, sourceID: String? = nil) -> MusicTrack {
         MusicTrack(
             id: id, title: id, artistCredit: "Band", albumId: album, bookId: book, durationMs: 60_000, addedAt: added,
-            file: MusicFile(revision: "r", sizeBytes: 1, container: "mp3", codec: "mp3"), kids: kids)
+            file: MusicFile(revision: "r", sizeBytes: 1, container: "mp3", codec: "mp3"), kids: kids, sourceId: sourceID)
     }
 
     private func book(_ id: String, _ title: String, kids: Bool?) -> MusicBook {
@@ -55,6 +55,23 @@ import Testing
         #expect(Set(kids.tracks.keys) == ["t1", "loose", "peter-1"])
         // Their artists stay, so the pages of the kept albums still have names.
         #expect(kids.artists["a"] != nil)
+    }
+
+    @Test func explicitFoldersLimitMixedAlbumsAndOlderTracks() {
+        let library = MusicCatalogue(
+            albums: [album("mixed", "Mixed", kids: false)],
+            tracks: [
+                track("allowed", album: "mixed", kids: false, sourceID: "selected"),
+                track("excluded", album: "mixed", kids: true, sourceID: "other"),
+                track("old", album: "mixed", kids: true),
+                track("story-1", book: "story", kids: false, sourceID: "selected"),
+            ],
+            books: [book("story", "Story", kids: false)])
+        let scoped = library.limited(toMusicSources: ["selected"])
+        #expect(scoped.tracks(ofAlbum: "mixed").map(\.id) == ["allowed"])
+        #expect(scoped.albums["mixed"]?.trackCount == 1)
+        #expect(scoped.books["story"] != nil)
+        #expect(library.limited(toMusicSources: []).isEmpty)
     }
 
     @Test func theRuleForWhatAChildHears() {

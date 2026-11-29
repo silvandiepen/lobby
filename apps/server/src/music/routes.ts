@@ -67,6 +67,9 @@ function audioType(container: string | null, relPath: string): string {
   return TYPES[container ?? ""] ?? TYPES[extensionOf(relPath)] ?? "application/octet-stream";
 }
 
+// The previous payload could leave unchanged tracks without source IDs in the cache.
+const MUSIC_CURSOR_VERSION = 1;
+
 function decodeCursor(
   catalogueId: string,
   cursor: string | undefined,
@@ -77,10 +80,10 @@ function decodeCursor(
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
     if (!Array.isArray(parsed)) return "reset";
-    const [catalogue, kind, revision, id, from] = parsed as unknown[];
+    const [catalogue, kind, revision, id, from, version] = parsed as unknown[];
     if (catalogue !== catalogueId || kind !== "music" || typeof id !== "string") return "reset";
     // Another set of folders (a child's, or changed since) starts over.
-    if ((from ?? "") !== scope) return "reset";
+    if (from !== scope || version !== MUSIC_CURSOR_VERSION) return "reset";
     // Later than now: the catalogue was put back from a backup.
     if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision > current) {
       return "reset";
@@ -115,7 +118,7 @@ export function registerMusicRoutes(app: Hono<AppEnv>, deps: MusicRouteDeps): vo
     return c.json({
       ...page,
       cursor: Buffer.from(
-        JSON.stringify([catalogueId, "music", next.revision, next.id, scope]),
+        JSON.stringify([catalogueId, "music", next.revision, next.id, scope, MUSIC_CURSOR_VERSION]),
       ).toString("base64url"),
       reset: decoded === "reset",
     });

@@ -803,6 +803,8 @@ Context: "In the music category we also need a section for kids." The home serve
 
 Rejected: a second flag per album (a folder is the unit a household already thinks in); hiding unmarked music from kids with no mark at all (a household without marks would lose its music silently); marking by the folder's name (the group is the existing word).
 
+**A child's hand-picked folders also apply on a shared device (LOBBY-133).** The client takes the choice from that child's live plan or verified offline copy and filters by each track's opaque source ID. A shared album plays only its allowed tracks; a story needs all its parts to preserve chapter positions. An older cached track with no source ID cannot be matched to an explicit choice. The music cursor refreshes that metadata when the updated server is available.
+
 ## D-074 A woken TV keeps being asked to open Lobby, and the Apple TV keeps its icon
 
 Context: two reports from the real TV. Play On woke it and stopped on tvOS's own "Who is watching?", and after a profile was chosen by hand the film never came (LOBBY-124). And a film from the kids' section changed the Apple TV's icon to the kids icon (LOBBY-123).

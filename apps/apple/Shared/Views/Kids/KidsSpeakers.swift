@@ -72,7 +72,7 @@ struct KidsSpeakerButtons: View {
             await app.remote.play(.story(profileID: kid, bookID: book.id), on: speaker.id)
         case .album(let album):
             await app.remote.play(
-                .music(profileID: kid, trackIDs: app.music.tracks(ofAlbum: album.id).map(\.id), albumID: album.id),
+                .music(profileID: kid, trackIDs: app.kidsMusic.tracks(ofAlbum: album.id).map(\.id), albumID: album.id),
                 on: speaker.id)
         case .nowPlaying:
             await app.remote.sendMusic(to: speaker.id)

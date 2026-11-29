@@ -79,6 +79,25 @@ public struct MusicCatalogue: Hashable, Sendable {
             tracks: tracks.values.filter(\.isForKids), books: books.values.filter(\.isForKids))
     }
 
+    /// An explicit folder selection on a shared device. A book needs all its files to keep its chapters and resume position valid.
+    public func limited(toMusicSources sourceIDs: Set<String>) -> MusicCatalogue {
+        let selected = tracks.values.filter { track in track.sourceId.map(sourceIDs.contains) ?? false }
+        let trackIDs = Set(selected.map(\.id))
+        let albumTracks = Dictionary(grouping: selected, by: \.albumId)
+        let albums = albums.values.compactMap { album -> MusicAlbum? in
+            guard let tracks = albumTracks[album.id] else { return nil }
+            var album = album
+            album.trackCount = tracks.count
+            album.discCount = Set(tracks.map { $0.disc ?? 1 }).count
+            album.durationMs = tracks.reduce(0) { $0 + ($1.durationMs ?? 0) }
+            return album
+        }
+        let books = books.values.filter { book in
+            !book.parts.isEmpty && book.parts.allSatisfy { trackIDs.contains($0.trackId) }
+        }
+        return MusicCatalogue(artists: Array(artists.values), albums: albums, tracks: selected, books: books)
+    }
+
     /// An album's tracks, as the sleeve has them.
     public func tracks(ofAlbum albumID: String) -> [MusicTrack] {
         tracks.values.filter { $0.albumId == albumID }.sorted(by: MusicTrack.albumOrder)

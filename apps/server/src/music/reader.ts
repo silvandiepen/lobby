@@ -49,6 +49,7 @@ export interface ApiTrack {
   artistIds: string[];
   albumId: string | null;
   bookId: string | null;
+  sourceId: string;
   disc: number | null;
   track: number | null;
   year: number | null;
@@ -149,6 +150,7 @@ interface TrackRow {
   artist_credit: string;
   album_id: string | null;
   book_id: string | null;
+  source_id: string;
   disc: number | null;
   track: number | null;
   year: number | null;
@@ -353,6 +355,7 @@ export class MusicReader {
           artistIds: credit?.ids ?? [],
           albumId: row.album_id,
           bookId: row.book_id,
+          sourceId: row.source_id,
           disc: row.disc,
           track: row.track,
           year: row.year,
