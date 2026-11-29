@@ -563,8 +563,8 @@ export class KidsControl {
     else if ("until" in length) until = length.until;
     else {
       const next = nextSwitch(this.plan(profileId), this.context(profileId, null, false), now);
-      if (next === null) {
-        throw new ControlError("conflict", "no_switch", "The plan does not switch within a week.");
+      if (next === null || next - now > LONGEST_MS) {
+        throw new ControlError("conflict", "no_switch", "The plan does not switch within a day.");
       }
       until = next;
     }

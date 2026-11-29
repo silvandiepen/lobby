@@ -122,7 +122,9 @@ final class KidModeModel {
     var hasNextSwitch: Bool {
         if knowsNoNextSwitch { return false }
         guard let now, !hasOverride else { return true }
-        return now.until != nil
+        guard let until = now.until else { return false }
+        let remaining = Date(millisecondsSince1970: until).timeIntervalSince(clock())
+        return remaining > 0 && remaining <= 86_400
     }
 
     /// The default is until the next switch; when there is none, until tonight.
@@ -170,7 +172,7 @@ final class KidModeModel {
             do {
                 return try await self.port.override(mode, self.resolvedLength)
             } catch LobbyError.conflict where self.length == .nextSwitch {
-                // No next switch within a week (409 no_switch): until tonight, not an error.
+                // No switch fits in the override window. Keep the app's default of tonight.
                 self.knowsNoNextSwitch = true
                 return try await self.port.override(mode, .until(Self.endOfDay(self.clock())))
             }
@@ -185,7 +187,9 @@ final class KidModeModel {
     }
 
     func loadPlan() async {
-        guard isAllowed else { return }
+        guard isAllowed, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
         do {
             let view = try await port.plan()
             plan = view.plan
@@ -213,7 +217,7 @@ final class KidModeModel {
             problem = "Only a grown-up who manages this household can do this."
             return false
         }
-        return true
+        return !isBusy
     }
 
     private func act(_ work: () async throws -> KidsPlanView) async {
