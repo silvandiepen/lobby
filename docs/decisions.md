@@ -663,7 +663,7 @@ Context: Apple takes pushes for the App Store apps only when they are signed wit
 
 **`push.mode`**: `relay` (the default once the relay's address is in the code, `DEFAULT_RELAY`, or named in `push.relay`), `direct` (a key of one's own, for apps built under one's own bundle id: what every server did before the relay, and still does while its config has `push.apns` and no mode), or `off`. Direct mode is unchanged.
 
-**Not yet**: the Mac app has no notification service, so on a Mac a relayed notification shows the generic alert without actions; opening the app shows the question. tvOS gets no pushes. The relay cannot tell an app's registration from a stranger's who holds the same box's ticket and somebody's token; App Attest would, at a cost.
+The iOS and macOS notification service extensions open the relayed payload with the key shared by their app. The Mac keeps its original credential group first. Existing Mac installations register their relay key in the shared group the next time they connect. tvOS gets no pushes. The relay cannot tell an app's registration from a stranger's who holds the same box's ticket and somebody's token; App Attest would, at a cost.
 
 **Rejected:** giving servers the key (it is the publisher's, for all its apps); the relay keeping a list of allowed boxes (every server's owner would have to ask); the server registering tokens (it would learn them, and could register any it learned); a silent push to prove a token (background pushes are throttled and need another mode); one sealed text for all devices (a key per device and server lets one be removed alone); text in clear for the Mac (the relay would read it).
 

@@ -33,7 +33,7 @@ settings:
     # (docs/release.md, "Releasing the Apple apps").
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: 1
-    # The Keychain group the iPhone and iPad app shares with its notification service: the keys
+    # The Keychain group the Apple apps share with their notification services: the keys
     # servers seal pushes with through the relay (docs/decisions.md, "Push through a relay").
     LOBBY_PUSH_KEYCHAIN_GROUP: $(AppIdentifierPrefix)mt.sil.lobby.push
 
@@ -166,7 +166,7 @@ targets:
     type: app-extension
     platform: iOS
     sources:
-      - NotificationService
+      - NotificationService/NotificationService.swift
     dependencies:
       - package: LobbyKit
         product: LobbyPush
@@ -228,6 +228,7 @@ targets:
       - iOS/Assets.xcassets
     dependencies:
       - package: LobbyKit
+      - target: LobbyMacNotificationService
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: mt.sil.lobby
@@ -241,6 +242,7 @@ targets:
         CFBundleDisplayName: Lobby
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LobbyPushKeychainGroup: $(LOBBY_PUSH_KEYCHAIN_GROUP)
         CFBundleURLTypes:
           - CFBundleURLName: mt.sil.lobby
             CFBundleURLSchemes: [lobby]
@@ -276,10 +278,41 @@ targets:
         # an application identifier: a signed build. See LobbyKit's KeychainCredentialStore.
         keychain-access-groups:
           - $(AppIdentifierPrefix)mt.sil.lobby
+          - $(LOBBY_PUSH_KEYCHAIN_GROUP)
         # Push for children's questions and devices waiting to be let in.
         com.apple.developer.aps-environment: development
         # A kids viewer's places, in kids mode on this Mac.
         com.apple.security.personal-information.location: true
+
+  LobbyMacNotificationService:
+    type: app-extension
+    platform: macOS
+    sources:
+      - NotificationService/NotificationService.swift
+    dependencies:
+      - package: LobbyKit
+        product: LobbyPush
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: mt.sil.lobby.macnotifications
+        PRODUCT_NAME: LobbyMacNotificationService
+        ENABLE_HARDENED_RUNTIME: YES
+    info:
+      path: NotificationService/MacInfo.plist
+      properties:
+        CFBundleDisplayName: Lobby
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LobbyPushKeychainGroup: $(LOBBY_PUSH_KEYCHAIN_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    entitlements:
+      path: NotificationService/LobbyMacNotificationService.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        keychain-access-groups:
+          - $(LOBBY_PUSH_KEYCHAIN_GROUP)
 
   LobbyMacTests:
     type: bundle.unit-test
