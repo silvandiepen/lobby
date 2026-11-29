@@ -521,6 +521,7 @@ export async function startServer(
   });
   remote.wakeable = (deviceId) => wake.wakeable(deviceId);
   wake.isOpen = (deviceId) => remote.isOpen(deviceId);
+  wake.hasHeldPlay = (deviceId) => remote.hasHeldPlay(deviceId);
   remote.kidsWake = () => wake.kidsMayWake();
   const speakerService = new SpeakerService({
     db: services.db,

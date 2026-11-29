@@ -457,18 +457,22 @@ export class MusicReader {
     const more = rows.length > limit;
     const page = rows.slice(0, limit);
     const last = page.at(-1);
-    // Only what is in the folders given (a child's); the cursor still moves past the rest.
-    const of = (kind: MusicKind): string[] =>
-      page
-        .filter((row) => row.kind === kind && row.removed === 0)
-        .map((row) => row.id)
-        .filter((id) => inSources(this.db, kind, id, sources));
+    // A moved item may keep its id while leaving the child's scope.
+    const visible: Record<MusicKind, string[]> = { artist: [], album: [], track: [], book: [] };
+    const removed: string[] = [];
+    for (const row of page) {
+      if (row.removed === 0 && inSources(this.db, row.kind, row.id, sources)) {
+        visible[row.kind].push(row.id);
+      } else if (after !== null) {
+        removed.push(row.id);
+      }
+    }
     return {
-      artists: this.artists(of("artist")),
-      albums: this.albums(of("album")),
-      tracks: this.tracks(of("track")),
-      books: this.books(of("book")),
-      removed: page.filter((row) => row.removed === 1).map((row) => row.id),
+      artists: this.artists(visible.artist),
+      albums: this.albums(visible.album),
+      tracks: this.tracks(visible.track),
+      books: this.books(visible.book),
+      removed,
       // "￿" sorts after every id: all of this revision was seen.
       next:
         more && last ? { revision: last.revision, id: last.id } : { revision: current, id: "￿" },

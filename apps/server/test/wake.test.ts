@@ -15,8 +15,13 @@ import { until } from "./support/outside.ts";
 const FAKE = fileURLToPath(new URL("./support/fake-wake.ts", import.meta.url));
 const FAKE_PYATV = fileURLToPath(new URL("./support/fake-pyatv/run.py", import.meta.url));
 /** Short waits for Lobby on a woken TV, so that the tests do not wait as long as a TV would. */
-const TIMINGS: { pickAfterMs: number; openMs: number; lookMs: number; holdPlayMs: number | null } =
-  { pickAfterMs: 400, openMs: 1_500, lookMs: 50, holdPlayMs: null };
+const TIMINGS: {
+  pickAfterMs: number;
+  openMs: number;
+  lookMs: number;
+  holdPlayMs: number | null;
+  reopenMs: number;
+} = { pickAfterMs: 400, openMs: 1_500, lookMs: 50, holdPlayMs: null, reopenMs: 60_000 };
 
 interface Reply {
   status: number;
@@ -660,6 +665,8 @@ describe("a play kept for a woken TV", () => {
     return made;
   }
 
+  const opened = (): Record<string, unknown>[] => asked().filter((one) => one["op"] === "open");
+
   const picks = (): number => asked().filter((one) => one["op"] === "pick").length;
 
   it("sends it the moment Lobby is open there, also when the phone has gone", async () => {
@@ -882,6 +889,49 @@ describe("a play kept for a woken TV", () => {
     await screen.asked("play");
   });
 
+  it("opens Lobby again, with no button, while a play waits, so that a hand-picked profile finds it", async () => {
+    await films({ reopenMs: 100 });
+    const tv = device("Living Room", "tvos");
+    const phone = await live(device("Phone", "ios"));
+    await phone.announce({ profileId: parent });
+    await connected(tv.id);
+    // 1. The TV wakes (nothing says where Lobby is), 2. it sits on who is watching: select is
+    // pressed once by the server, which does not help, 3. Lobby never came up in the time.
+    expect((await wakeAndPlay(phone, tv.id, "stuck", playOf(balloon, parent))).status).toBe(202);
+    await until(() => phone.of("wake").some((one) => one.data["step"] === "not_open"));
+    expect(picks()).toBe(1);
+    // 4. Still held: the server opens Lobby again now and then, and presses nothing more.
+    await until(() => opened().length >= 2);
+    expect(picks()).toBe(1);
+    expect(running?.remote.held.plays).toBe(1);
+    // 5. The person picks a profile on the TV: Lobby comes up, with a play waiting, and the
+    // film starts by itself. Opening stops.
+    const screen = await opens(tv);
+    expect(screen.of("hello")[0]?.data["pendingPlay"]).toBe(true);
+    await screen.asked("play");
+    const count = opened().length;
+    await new Promise((done) => setTimeout(done, 400));
+    expect(opened().length).toBe(count);
+    expect(picks()).toBe(1);
+  });
+
+  it("does not open Lobby again for a TV that has no play waiting", async () => {
+    await films({ reopenMs: 100 });
+    const tv = device("Living Room", "tvos");
+    const phone = await live(device("Phone", "ios"));
+    await phone.announce({ profileId: parent });
+    await connected(tv.id);
+    expect((await wakeAndPlay(phone, tv.id, "taken-back", playOf(balloon, parent))).status).toBe(
+      202,
+    );
+    await until(() => phone.of("wake").some((one) => one.data["step"] === "not_open"));
+    expect(
+      (await phone.post(`/v1/remote/wake/${tv.id}/plays/taken-back`, {}, "DELETE")).status,
+    ).toBe(204);
+    await new Promise((done) => setTimeout(done, 500));
+    expect(opened()).toEqual([]);
+  });
+
   it("leaves the profile to the people when pickProfile is off", async () => {
     await films({}, { pickProfile: false });
     const tv = device("Living Room", "tvos");
@@ -1026,6 +1076,20 @@ describe.skipIf(!python)("tools/wake.py after waking", () => {
         reason: "timeout",
       });
       expect(calls().filter((one) => one === "select")).toHaveLength(1);
+    } finally {
+      await helper.stop();
+    }
+  });
+
+  it("opens the app again on request, and presses nothing", async () => {
+    const { helper, calls } = await helperFor("blind");
+    try {
+      expect(await helper.ask("open", wake)).toEqual({
+        front: null,
+        selected: false,
+        reason: null,
+      });
+      expect(calls()).toEqual(["scan", "connect", "launch_app", "close"]);
     } finally {
       await helper.stop();
     }

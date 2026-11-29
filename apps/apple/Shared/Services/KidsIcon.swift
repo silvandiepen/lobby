@@ -19,7 +19,20 @@ enum AppIconChoice: Sendable, Equatable {
 
 /// When Lobby shows its kids icon: while the device is in kids mode (bound to a kids viewer, or
 /// a kids viewer chosen on a grown-up device), unless the person turned that off on this device.
+/// Never on an Apple TV: a film started there from a phone switches the TV to the viewer that
+/// asked, which is kids mode when a child asked, and the icon changed under the household with
+/// tvOS's alert as a film started. The TV keeps its primary icon (docs/decisions.md, "Wake and
+/// Play" and "The Apple TV keeps its icon").
 enum KidsIconRule {
+    /// Whether this build runs on an Apple TV.
+    static let isTV: Bool = {
+        #if os(tvOS)
+        true
+        #else
+        false
+        #endif
+    }()
+
     /// Settings → This Device → Kids Icon in Kids Mode. One for the device, whichever server.
     static let settingKey = "lobby.kidsIconInKidsMode"
 
@@ -37,8 +50,8 @@ enum KidsIconRule {
     static let alternateName = "AppIcon-Kids"
     #endif
 
-    static func wanted(isKidsMode: Bool, isOn: Bool) -> AppIconChoice {
-        isKidsMode && isOn ? .kids : .primary
+    static func wanted(isKidsMode: Bool, isOn: Bool, isTV: Bool = KidsIconRule.isTV) -> AppIconChoice {
+        isKidsMode && isOn && !isTV ? .kids : .primary
     }
 
     /// What the system calls the icon: nil for the primary.
@@ -80,18 +93,20 @@ final class KidsIconSwitcher {
 
     private let surface: AppIconSurface
     private let settle: Duration
+    private let isTV: Bool
     /// The icon a change is waiting to make, and the wait.
     private(set) var pendingIcon: AppIconChoice?
     private(set) var pending: Task<Void, Never>?
 
-    init(surface: AppIconSurface, settle: Duration = KidsIconRule.settle) {
+    init(surface: AppIconSurface, settle: Duration = KidsIconRule.settle, isTV: Bool = KidsIconRule.isTV) {
         self.surface = surface
         self.settle = settle
+        self.isTV = isTV
     }
 
     func update(_ state: State) {
         guard surface.canSwitch else { return }
-        let wanted = KidsIconRule.wanted(isKidsMode: state.isKidsMode, isOn: state.isOn)
+        let wanted = KidsIconRule.wanted(isKidsMode: state.isKidsMode, isOn: state.isOn, isTV: isTV)
         // Already shown, or not now: whatever was waiting is off. When the app is in front
         // again, or the film ends, the next update starts the wait anew.
         guard wanted != surface.current, state.isActive, !state.isPlaying else { return cancel() }
