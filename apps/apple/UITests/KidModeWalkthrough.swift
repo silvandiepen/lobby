@@ -28,7 +28,6 @@ final class KidModeWalkthrough: LobbyUITestCase {
     private var prefix: String { app.windows.firstMatch.frame.width > 700 ? "ipad" : "iphone" }
 
     private func save(_ name: String, _ plan: Plan) throws {
-        _ = app.staticTexts["never"].waitForExistence(timeout: 1.5)
         try XCUIScreen.main.screenshot().pngRepresentation
             .write(to: URL(fileURLWithPath: plan.screenshots).appending(path: "\(prefix)-\(name).png"))
     }
@@ -53,6 +52,12 @@ final class KidModeWalkthrough: LobbyUITestCase {
         _ = try await send("PUT", "profiles/\(tig)/kids/override", ["mode": "listening", "minutes": 90], server)
     }
 
+    private func status(_ identifier: String, contains text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ AND label CONTAINS %@", identifier, text)
+        ).firstMatch
+    }
+
     func testTheQuickModes() async throws {
         let plan = try plan()
         let servers = try TestServers.load()
@@ -69,8 +74,7 @@ final class KidModeWalkthrough: LobbyUITestCase {
         waitFor(app.buttons["profile.Alex"], "The viewer picker").tap()
 
         // Home: the row.
-        waitFor(element("kidsNow.Tig"), "The kids row")
-        sleep(2)
+        waitFor(status("kidsNow.Tig", contains: "Only listening"), "The kids row")
         try save("1-home", plan)
 
         // The sheet from a card, and one tap on a mode.
@@ -78,12 +82,12 @@ final class KidModeWalkthrough: LobbyUITestCase {
         waitFor(element("kidMode.status"), "The sheet")
         try save("2-sheet", plan)
         element("kidMode.Nothing").tap()
-        sleep(2)
+        waitFor(status("kidMode.status", contains: "Resting"), "The applied mode")
         try save("3-sheet-set", plan)
         element("kidMode.length.Until…").tap()
         try save("4-sheet-until", plan)
         element("kidMode.done").tap()
-        sleep(1)
+        waitFor(status("kidsNow.Tig", contains: "Resting"), "The updated kids row")
         try save("5-home-after", plan)
 
         // The long press in the viewer picker.
@@ -92,11 +96,11 @@ final class KidModeWalkthrough: LobbyUITestCase {
         waitFor(all, "All Viewers").tap()
         let tig = waitFor(app.buttons["profile.Tig"], "Tig in the picker")
         tig.press(forDuration: 1.2)
-        sleep(1)
+        waitFor(app.buttons["Kid Settings…"], "Kid Settings")
         try save("6-picker-menu", plan)
         waitFor(app.buttons["Kid Settings…"], "Kid Settings").tap()
         waitFor(element("kidMode.more"), "The basics")
-        sleep(1)
+        waitFor(element("kidMode.music"), "The loaded plan")
         try save("7-picker-sheet", plan)
     }
 }
