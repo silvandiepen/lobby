@@ -55,17 +55,20 @@ final class ManagerMacUITests: MacUITestCase {
         waitForGone(element("manage.viewer.Kid"), "The removed viewer")
     }
 
-    func testTheNewViewerSheetAndManagerSidebar() throws {
-        let servers = try TestServers.load()
-        launch()
+    func testTheNewViewerSheetAndManagerSidebar() async throws {
+        let server = try TestServers.load().paired
+        launch(namespace: "mac-ui-tests-manager-layout")
 
         waitFor(app.buttons["connect.enterAddress"], "Enter Address").click()
-        type(servers.fresh.url.absoluteString, into: waitFor(app.textFields["connect.address"], "The address field"))
+        type(server.url.absoluteString, into: waitFor(app.textFields["connect.address"], "The address field"))
         app.buttons["connect.continue"].click()
-        waitFor(app.buttons["connect.setUp"], "Set Up This Server, on a new server").click()
-        try skipWithoutAKeychain(unless: "profile.none")
+        waitFor(app.buttons["connect.pair"], "Pair This Device").click()
+        try skipWithoutAKeychain(unless: "connect.code")
+        let shown = waitFor(element("connect.code"), "The pairing code")
+        let digits = ((shown.value as? String ?? "") + shown.label).filter(\.isNumber).prefix(6)
+        try await ManagerAPI(server: server).approve(code: String(digits), role: "manager")
 
-        // The first viewer's sheet has usable margins and keyboard actions.
+        // The viewer sheet has usable margins and keyboard actions.
         let addViewer = waitFor(app.buttons["profile.add"], "Add a viewer")
         addViewer.click()
         let name = waitFor(app.textFields["profile.name"], "The name field")
@@ -81,10 +84,10 @@ final class ManagerMacUITests: MacUITestCase {
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         waitForGone(name, "The cancelled viewer sheet")
         addViewer.click()
-        type("Tester", into: waitFor(name, "The name field"))
+        type("Layout Tester", into: waitFor(name, "The name field"))
         XCTAssertTrue(add.isEnabled)
         app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
-        waitFor(app.buttons["profile.Tester"], "The new viewer").click()
+        waitFor(app.buttons["profile.Layout Tester"], "The new viewer").click()
 
         // The manager's page is visible at the default sidebar width.
         let devices = waitFor(element("sidebar.Devices and Viewers"), "The manager's page in the sidebar")
