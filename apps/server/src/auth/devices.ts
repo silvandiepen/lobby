@@ -608,7 +608,7 @@ export class Devices {
       this.askInAll.take("all"),
     );
     const waiting = this.db.all<{ id: string }>(
-      "select id from pairing_request where expires_at > ? and approved_at is null order by created_at",
+      "select id from pairing_request where expires_at > ? and approved_at is null and refused_at is null order by created_at",
       [this.now()],
     );
     const refuse = (seconds: number): never => {
@@ -682,14 +682,14 @@ export class Devices {
 
   private findWaiting(code: string): PairingRow | undefined {
     return this.db.get<PairingRow>(
-      "select * from pairing_request where code_hash = ? and expires_at > ? and approved_at is null",
+      "select * from pairing_request where code_hash = ? and expires_at > ? and approved_at is null and refused_at is null",
       [hash(`code:${code}`), this.now()],
     );
   }
 
   private findWaitingById(id: string): PairingRow | undefined {
     return this.db.get<PairingRow>(
-      "select * from pairing_request where id = ? and expires_at > ? and approved_at is null",
+      "select * from pairing_request where id = ? and expires_at > ? and approved_at is null and refused_at is null",
       [id, this.now()],
     );
   }
@@ -697,7 +697,7 @@ export class Devices {
   waiting(): PairingRequest[] {
     return this.db
       .all<PairingRow>(
-        "select * from pairing_request where expires_at > ? and approved_at is null order by created_at",
+        "select * from pairing_request where expires_at > ? and approved_at is null and refused_at is null order by created_at",
         [this.now()],
       )
       .map((row) => ({
@@ -752,6 +752,15 @@ export class Devices {
     return this.grant(request, accessFrom(given), approver, needsAdmin);
   }
 
+  /** A waiting device can be declined before it has any approval. */
+  declineRequest(requestId: string): void {
+    const request = this.findWaitingById(requestId);
+    if (!request) throw new AuthError("not_found", "That device is no longer waiting.");
+    this.db.run("update pairing_request set refused_at = ? where id = ?", [this.now(), request.id]);
+    this.shownCodes.delete(request.id);
+    this.askedFrom.delete(request.id);
+  }
+
   private grant(
     request: PairingRow,
     access: Access,
@@ -801,7 +810,7 @@ export class Devices {
   refusedByAdmin(): PairingRequest[] {
     return this.db
       .all<PairingRow>(
-        "select * from pairing_request where refused_at is not null and expires_at > ? order by refused_at",
+        "select * from pairing_request where refused_at is not null and approved_at is not null and expires_at > ? order by refused_at",
         [this.now()],
       )
       .map((row) => ({
@@ -852,7 +861,12 @@ export class Devices {
       throw new AuthError("gone", "This pairing request was already used. Start again.");
     }
     if (request.refused_at !== null) {
-      throw new AuthError("gone", "The server's owner did not let this device in.");
+      throw new AuthError(
+        "gone",
+        request.approved_at === null
+          ? "A manager declined this pairing request."
+          : "The server's owner did not let this device in.",
+      );
     }
     if (
       request.approved_at === null ||

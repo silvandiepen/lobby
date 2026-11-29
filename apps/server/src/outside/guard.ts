@@ -43,6 +43,7 @@ export const OUTSIDE_ROUTES: Readonly<Record<string, OutsideDecision>> = {
   "POST /v1/pairing/claim": "closed",
   "POST /v1/pairing/requests": "closed",
   "POST /v1/pairing/requests/:id/collect": "closed",
+  "POST /v1/pairing/requests/:id/decision": "closed",
   // An AirPlay receiver fetches from the home network.
   "GET /v1/airplay/:pass/*": "closed",
   "POST /v1/assets/:id/airplay": "closed",

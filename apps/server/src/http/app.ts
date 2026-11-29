@@ -472,6 +472,54 @@ export function createApp(deps: AppDeps, entrance: "home" | "outside" = "home"):
   }
   const catalogueId = serverId;
 
+  const platformName: Record<(typeof PLATFORMS)[number], string> = {
+    ios: "iPhone",
+    ipados: "iPad",
+    macos: "Mac",
+    tvos: "Apple TV",
+    cli: "Command line",
+  };
+  const pairingPush = (
+    request: {
+      id: string;
+      deviceName: string;
+      platform: (typeof PLATFORMS)[number];
+      expiresAt: number;
+    },
+    body: string,
+    householdId: string,
+    outside: boolean,
+  ): void => {
+    if (!deps.push) return;
+    void deps.push.toDevices(
+      devices
+        .list(householdId)
+        .filter(
+          (one) =>
+            one.revokedAt === null && one.kidsProfileId === null && managesHousehold(one.access),
+        )
+        .map((one) => one.id),
+      {
+        title: `${request.deviceName} wants to join Lobby`,
+        body: `${platformName[request.platform]} · ${body}`,
+        category: outside ? "LOBBY_OUTSIDE_PAIRING_REQUEST" : "LOBBY_PAIRING_REQUEST",
+        threadId: `pairing-${catalogueId}`,
+        expiresAt: request.expiresAt,
+        data: { kind: "pairing", outside, serverId: catalogueId, requestId: request.id },
+      },
+    );
+  };
+  if (entrance === "home" && deps.outside && deps.push) {
+    deps.outside.pairing.onWaiting = (request) => {
+      pairingPush(
+        request,
+        "From outside · enter the digits from the new device",
+        request.householdId,
+        true,
+      );
+    };
+  }
+
   const serverInfo = (): Record<string, unknown> => ({
     id: catalogueId,
     name: deps.serverName,
@@ -573,28 +621,20 @@ export function createApp(deps: AppDeps, entrance: "home" | "outside" = "home"):
 
   app.post("/v1/pairing/requests", async (c) => {
     const body = await readBody(c, MAX_SMALL_BODY);
-    const started = devices.startPairing(
-      text(body, "deviceName"),
-      oneOf(body, "platform", PLATFORMS),
-      addressKey(peerAddress(c)),
+    const deviceName =
+      text(body, "deviceName")
+        .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 80) || "Unnamed device";
+    const platform = oneOf(body, "platform", PLATFORMS);
+    const started = devices.startPairing(deviceName, platform, addressKey(peerAddress(c)));
+    pairingPush(
+      { ...started, deviceName, platform },
+      `Local pairing · code ${started.code}`,
+      OWNER_HOUSEHOLD,
+      false,
     );
-    // The household's admins are told, so the code can be typed in while it is on screen.
-    if (deps.push) {
-      void deps.push.toDevices(
-        devices
-          .list(OWNER_HOUSEHOLD)
-          .filter(
-            (one) =>
-              one.revokedAt === null && one.kidsProfileId === null && managesHousehold(one.access),
-          )
-          .map((one) => one.id),
-        {
-          title: "A device wants to join Lobby",
-          body: "Open Lobby to let it in.",
-          data: { kind: "pairing", serverId: catalogueId },
-        },
-      );
-    }
     return c.json(started, 201);
   });
 
@@ -1051,6 +1091,26 @@ export function createApp(deps: AppDeps, entrance: "home" | "outside" = "home"):
         : devices.approveRequest(requestId, access, manager.id, needsAdmin);
     log.info("A manager approved a device", { by: manager.id, access });
     return c.json({ ...approved, role: legacyRole(approved.access) });
+  });
+
+  // A notification can only approve a new home device as a viewer.
+  app.post("/v1/pairing/requests/:id/decision", async (c) => {
+    const manager = requireHouseholdAdmin(c, "decide pairing requests");
+    if (manager.householdId !== OWNER_HOUSEHOLD || manager.kidsProfileId !== null) {
+      throw new ApiError(
+        "forbidden",
+        "Only a manager of the owner's household can decide this request.",
+      );
+    }
+    const decision = oneOf(await readBody(c, MAX_SMALL_BODY), "decision", ["accept", "decline"]);
+    const id = c.req.param("id");
+    if (decision === "decline") {
+      devices.declineRequest(id);
+      return c.body(null, 204);
+    }
+    const needsAdmin = manager.access !== "admin" && households.requiresAdmin(OWNER_HOUSEHOLD);
+    devices.approveRequest(id, "viewer", manager.id, needsAdmin);
+    return c.body(null, 204);
   });
 
   // A server admin says no to one a household admin let in; its household admin is told.

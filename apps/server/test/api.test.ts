@@ -315,6 +315,45 @@ describe("access", () => {
 });
 
 describe("pairing", () => {
+  it("lets only a manager accept a notification as a viewer or decline a waiting device", async () => {
+    const manager = await claim(fixture);
+    const viewer = await pair(fixture, manager);
+    const ask = () =>
+      call<{ id: string; code: string; pollSecret: string }>(
+        fixture,
+        "POST",
+        "/v1/pairing/requests",
+        { body: { deviceName: "Test phone", platform: "ios" } },
+      );
+    const decide = (id: string, token: string | undefined, decision: string) =>
+      call(fixture, "POST", `/v1/pairing/requests/${id}/decision`, {
+        ...(token ? { token } : {}),
+        body: { decision, access: "admin" },
+      });
+    const collect = (id: string, pollSecret: string) =>
+      call(fixture, "POST", `/v1/pairing/requests/${id}/collect`, { body: { pollSecret } });
+
+    const accepted = (await ask()).body;
+    expect((await decide(accepted.id, undefined, "accept")).status).toBe(401);
+    expect((await decide(accepted.id, viewer, "accept")).status).toBe(403);
+    expect((await decide(accepted.id, manager, "accept")).status).toBe(204);
+    expect((await decide(accepted.id, manager, "decline")).status).toBe(404);
+    expect((await collect(accepted.id, accepted.pollSecret)).body).toMatchObject({
+      status: "approved",
+      device: { access: "viewer" },
+    });
+
+    const declined = (await ask()).body;
+    expect((await decide(declined.id, manager, "decline")).status).toBe(204);
+    expect((await collect(declined.id, "wrong-secret")).status).toBe(404);
+    expect((await collect(declined.id, declined.pollSecret)).status).toBe(410);
+    const legacy = await call(fixture, "POST", "/v1/pairing/approve", {
+      token: manager,
+      body: { code: declined.code, access: "viewer" },
+    });
+    expect(legacy.status).toBe(404);
+  });
+
   it("pairs a new device with a code a manager approves", async () => {
     const manager = await claim(fixture);
     const request = await call<{ id: string; code: string; pollSecret: string; expiresAt: number }>(

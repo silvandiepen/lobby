@@ -844,3 +844,9 @@ Context: a parent who turns Lobby off for a child gets a fight. "One more minute
 Rejected: a timer in the server that sets the override when due (lost on a restart, and an offline device would not know); an override with a start time (it would replace the running one while the child still watches); counting by the device's clock (a child can set it).
 
 Migration 34 adds the countdown table after the rest-grant field in migration 33. A countdown takes precedence over any answer given before it is due.
+
+## D-078 Pairing requests from notifications
+
+A home server sends the device name, platform and comparison code to managers of the owner's household. The notification belongs to the request's expiry and is grouped with this server's other pairing notifications. Accept requires unlocking and always approves viewer access. Decline is available from the lock screen and ends the request.
+
+An outside request produces a notification after the device presents a valid pairing-window code. Accept asks the manager to enter the six digits from the new device. The existing outside approval endpoint verifies the digits and applies household approval rules. Invitations use the existing in-app approval flow. The app reports a failed decision when it cannot reach the originating server.

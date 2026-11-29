@@ -526,6 +526,7 @@ import Testing
 
 #if !os(tvOS)
 import LocalAuthentication
+import UserNotifications
 
 @MainActor
 @Suite struct KidsOnTheDeviceTests {
@@ -547,6 +548,18 @@ import LocalAuthentication
         let no = try #require(actions[PushCenter.no])
         #expect(!no.contains(.authenticationRequired))
         #expect(no.contains(.destructive))
+    }
+
+    @Test func acceptingAPairingNotificationRequiresUnlocking() throws {
+        let actions = Dictionary(uniqueKeysWithValues: PushCenter.pairingRequestCategory().actions.map { ($0.identifier, $0.options) })
+        #expect(actions.count == 2)
+        #expect(try #require(actions[PushCenter.acceptPairing]).contains(.authenticationRequired))
+        let decline = try #require(actions[PushCenter.declinePairing])
+        #expect(!decline.contains(.authenticationRequired))
+        #expect(decline.contains(.destructive))
+        let outside = PushCenter.pairingRequestCategory(outside: true).actions.first
+        #expect(outside is UNTextInputNotificationAction)
+        #expect(outside?.options.contains(.authenticationRequired) == true)
     }
 
     @Test func aTitleIsSaidInItsOwnLanguageWhenThatIsClear() {
