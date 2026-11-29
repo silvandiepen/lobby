@@ -144,6 +144,11 @@ struct ManagerAPI {
         _ = try await request("PUT", "profiles/\(id)/kids/plan", body: ["plan": plan])
     }
 
+    func turnOff(viewer name: String) async throws {
+        let id = try await viewerID(name)
+        _ = try await request("PUT", "profiles/\(id)/kids/override", body: ["mode": "nothing", "minutes": 30])
+    }
+
     func avatar(ofViewer name: String) async throws -> String? {
         try await viewers().first { $0.name == name }?.avatar
     }

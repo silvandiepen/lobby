@@ -314,9 +314,14 @@ public final class LoopbackServer: Sendable {
             })
         }
 
-        /// Nothing can be said any more: an answer that stops in the middle must not look whole.
-        private func abort() {
-            client.forceCancel()
+        /// End a truncated reply with a FIN when its advertised length makes the truncation clear.
+        /// A close-delimited reply still needs a reset because EOF would mark it complete.
+        private func abort(_ remainder: Remainder?) async {
+            if remainder != nil {
+                await finishClient()
+            } else {
+                client.forceCancel()
+            }
         }
 
         // MARK: Carrying
@@ -350,7 +355,7 @@ public final class LoopbackServer: Sendable {
                 do {
                     upstream = try await link.open(since: began)
                 } catch {
-                    return abort()
+                    return await abort(remainder)
                 }
                 let isGone = inside.withLock { inside in
                     inside.upstream = upstream
@@ -369,7 +374,7 @@ public final class LoopbackServer: Sendable {
                         else {
                             // Another file now, or an answer that does not fit the half that was given.
                             upstream.interrupt(.notWantedAnyMore)
-                            return abort()
+                            return await abort(going)
                         }
                         try await give(rest, from: upstream, expecting: going.end - going.next + 1) {
                             going.next += Int64($0)
@@ -415,7 +420,7 @@ public final class LoopbackServer: Sendable {
                     // Goes on from the missing byte, or is asked again when nothing came of it.
                     tries += 1
                     let canGoOn = remainder != nil || (!hasAnswered && (isSafe || !wasSent))
-                    guard canGoOn, tries <= 8 else { return abort() }
+                    guard canGoOn, tries <= 8 else { return await abort(remainder) }
                     if tries > 1 { try? await Task.sleep(for: .milliseconds(200 * tries)) }
                 }
             }
