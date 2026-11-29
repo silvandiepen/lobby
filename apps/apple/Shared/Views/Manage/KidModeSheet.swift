@@ -54,6 +54,7 @@ struct KidModeSheet: View {
             VStack(alignment: .leading, spacing: AppTheme.Space.l) {
                 header(model)
                 modes(model)
+                countdown(model)
                 lengths(model)
                 if model.hasOverride {
                     Button {
@@ -87,7 +88,7 @@ struct KidModeSheet: View {
                 Text("Right now")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.lobbySecondary)
-                Text(model.status)
+                KidModeStatusText(now: model.now)
                     .font(.title3.weight(.semibold))
             }
             Spacer(minLength: 0)
@@ -99,7 +100,7 @@ struct KidModeSheet: View {
     private func modes(_ model: KidModeModel) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: AppTheme.Space.m), GridItem(.flexible())], spacing: AppTheme.Space.m) {
             ForEach(KidModeText.modes, id: \.self) { mode in
-                let isCurrent = model.now?.at.mode == mode && !(model.now?.at.waiting ?? false)
+                let isCurrent = model.now?.at.effectiveMode == mode && !(model.now?.at.waiting ?? false)
                 Button {
                     Task { await model.set(mode) }
                 } label: {
@@ -125,6 +126,84 @@ struct KidModeSheet: View {
             }
         }
         .sensoryFeedback(.success, trigger: model.lastSet)
+    }
+
+    /// "Turn off with countdown": while one runs, its time left with Cancel and Now; else the length
+    /// chips and one button. What it then does lasts as Nothing does, for the length chosen below.
+    private func countdown(_ model: KidModeModel) -> some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: AppTheme.Space.s) {
+            Text("Turn off with countdown")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.lobbySecondary)
+            if model.countdown != nil {
+                VStack(alignment: .leading, spacing: AppTheme.Space.m) {
+                    KidModeStatusText(now: model.now, prefersCountdown: true)
+                        .font(.title2.weight(.bold))
+                        .accessibilityIdentifier("kidMode.countdown")
+                    HStack(spacing: AppTheme.Space.m) {
+                        Button { Task { await model.cancelCountdown() } } label: {
+                            Label("Cancel", systemImage: "xmark")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(QuietButtonStyle())
+                        .accessibilityIdentifier("kidMode.countdown.cancel")
+                        Button { Task { await model.turnOffNow() } } label: {
+                            Label("Now", systemImage: "moon.zzz.fill")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(ProminentButtonStyle())
+                        .accessibilityIdentifier("kidMode.countdown.now")
+                    }
+                }
+                .padding(AppTheme.Space.m)
+                .background(Color.lobbySurface(scheme), in: RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: AppTheme.Space.s)], alignment: .leading, spacing: AppTheme.Space.s) {
+                    ForEach(KidsTurnOffText.minuteChoices, id: \.self) { minutes in
+                        let isOn = !model.isCustomCountdown && model.countdownMinutes == minutes
+                        chip("\(minutes) min", isOn: isOn, id: "kidMode.countdown.\(minutes)") {
+                            model.isCustomCountdown = false
+                            model.countdownMinutes = minutes
+                        }
+                    }
+                    chip("Other…", isOn: model.isCustomCountdown, id: "kidMode.countdown.other") { model.isCustomCountdown = true }
+                }
+                if model.isCustomCountdown {
+                    Stepper(value: $model.countdownMinutes, in: 1...120) {
+                        Text("\(model.countdownMinutes) minutes")
+                    }
+                    .accessibilityIdentifier("kidMode.countdown.stepper")
+                }
+                Button {
+                    Task { await model.turnOff(inMinutes: model.countdownMinutes) }
+                } label: {
+                    Label("Turn Off in \(model.countdownMinutes) min", systemImage: "timer")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(ProminentButtonStyle())
+                .accessibilityIdentifier("kidMode.countdown.start")
+                Text("Their screen counts down, and Lobby then rests for the length chosen below.")
+                    .font(.footnote)
+                    .foregroundStyle(.lobbySecondary)
+            }
+        }
+        .animation(.default, value: model.countdown)
+    }
+
+    private func chip(_ title: String, isOn: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(isOn ? .semibold : .regular))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.horizontal, AppTheme.Space.s)
+                .foregroundStyle(isOn ? Color.lobbyOnAccent : Color.primary)
+                .background(isOn ? Color.lobbyAccent(.dark) : Color.lobbyChip(scheme), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.lobbyPill)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 
     private func lengths(_ model: KidModeModel) -> some View {
@@ -242,7 +321,7 @@ struct KidsRightNowRow: View {
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: now.map { KidsModeText.symbol($0.at.mode) } ?? "circle.dashed")
+                Image(systemName: now.map { KidsModeText.symbol($0.at.effectiveMode) } ?? "circle.dashed")
                     .font(.title3)
                     .foregroundStyle(.lobbySecondary)
                     .accessibilityHidden(true)
@@ -259,4 +338,32 @@ struct KidsRightNowRow: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("kidsNow.\(kid.name)")
     }
+}
+
+/// What holds for a child, in words; a countdown that waits counts down by the second, by the
+/// server's clock: "Turning off in 4:32".
+struct KidModeStatusText: View {
+    let now: KidsNow?
+    /// Only the countdown's words, without the mode before it.
+    var prefersCountdown = false
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if let countdown = now?.countdown {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let left = app.kidsTurnOff.left(countdown, other: app.remote.serverNowMs)
+                if left > 0 {
+                    Text(prefersCountdown ? KidsTurnOffText.parent(left: left) : "\(KidModeText.modeName(now)) · \(KidsTurnOffText.parent(left: left).lowercasedFirst)")
+                } else {
+                    Text("Resting")
+                }
+            }
+        } else {
+            Text(KidModeText.status(now))
+        }
+    }
+}
+
+private extension String {
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

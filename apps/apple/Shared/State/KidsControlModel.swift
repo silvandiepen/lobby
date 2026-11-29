@@ -51,6 +51,12 @@ extension KidsScreen {
         case .open, .askPerTitle: return ""
         case .listening: return "Films and series come back later."
         case .resting(let resting):
+            switch resting.asked {
+            case .notNow: return "Not now. Maybe later!"
+            case .noAnswer: return "No answer yet. Try again in a little while."
+            case .tooMany: return "That was a lot of asking. Try again in a little while."
+            case nil: break
+            }
             if resting.reason == .place { return "Lobby is resting here." + (Self.back(resting.until, now: now, calendar: calendar).map { " \($0)" } ?? "") }
             return Self.back(resting.until, now: now, calendar: calendar) ?? "See you later!"
         case .asking(let asking):
@@ -93,6 +99,20 @@ struct KidsResting: Hashable, Sendable {
     var detail: String?
     /// When the app opens again; nil when not known within a week, or offline.
     var until: Date?
+    /// What came of the child's last question from rest, when it still matters.
+    var asked: KidsRestAsk?
+    /// Whether the child may ask a grown-up from here: online.
+    var canAsk = true
+}
+
+/// What the resting page says about the child's last question (D-075).
+enum KidsRestAsk: Hashable, Sendable {
+    /// A grown-up said no.
+    case notNow
+    /// Ten minutes without an answer.
+    case noAnswer
+    /// Too many questions: not before then.
+    case tooMany(Date)
 }
 
 enum KidsAsking: Hashable, Sendable {
@@ -129,6 +149,8 @@ final class KidsControlModel {
     private(set) var isOffline = false
     /// Too many questions: not before then.
     private(set) var retryAt: Date?
+    /// A question from rest is on its way.
+    private(set) var sendingFromRest = false
     /// On a grown-up's device: the questions that wait for an answer.
     private(set) var questions: [KidsRequest] = []
     /// Questions another grown-up answered just now: "Answered by Dad — Watch for 1 h".
@@ -169,9 +191,17 @@ final class KidsControlModel {
     }
 
     /// What the screens show now.
-    var screen: KidsScreen { Self.screen(for: now, request: request, isOffline: isOffline, retryAt: retryAt) }
+    var screen: KidsScreen {
+        Self.screen(for: now, request: request, isOffline: isOffline, retryAt: retryAt, sendingFromRest: sendingFromRest)
+    }
 
-    static func screen(for now: KidsNow?, request: KidsRequest?, isOffline: Bool, retryAt: Date? = nil) -> KidsScreen {
+    /// How long what came of a question from rest stays on the resting page.
+    nonisolated static let restAskMemory: TimeInterval = 10 * 60
+
+    static func screen(
+        for now: KidsNow?, request: KidsRequest?, isOffline: Bool, retryAt: Date? = nil,
+        sendingFromRest: Bool = false, at date: Date = Date()
+    ) -> KidsScreen {
         guard let now else { return .open }
         let at = now.at
         if at.waiting {
@@ -186,17 +216,38 @@ final class KidsControlModel {
             }
         }
         if at.isResting {
-            return .resting(KidsResting(reason: at.reason, detail: at.detail, until: now.until.map(Date.init(millisecondsSince1970:))))
+            var resting = KidsResting(reason: at.reason, detail: at.detail, until: now.until.map(Date.init(millisecondsSince1970:)))
+            resting.canAsk = !isOffline && (at.mode == .nothing || at.mode == .ask)
+            if sendingFromRest { return .asking(.sending) }
+            if let request, request.kind == .open {
+                switch request.state {
+                case .waiting where request.expiresAt > date.millisecondsSince1970 && !isOffline:
+                    return .asking(.waiting(request))
+                case .declined where Self.recent(request.answeredAt, since: date):
+                    resting.asked = .notNow
+                case .expired where Self.recent(request.expiresAt, since: date):
+                    resting.asked = .noAnswer
+                default: break
+                }
+            }
+            if let retryAt, retryAt > date { resting.asked = .tooMany(retryAt) }
+            return .resting(resting)
         }
         if !at.browse { return .listening }
         if at.video != .all { return .askPerTitle }
         return .open
     }
 
+    private static func recent(_ millis: Int64?, since date: Date) -> Bool {
+        guard let millis else { return false }
+        let age = date.timeIntervalSince(Date(millisecondsSince1970: millis))
+        return age >= 0 && age <= restAskMemory
+    }
+
     /// Seconds to the next switch that allows less, in its last five minutes; nil otherwise.
     func countdown(at date: Date) -> TimeInterval? {
         guard let now, let until = now.until, let next = now.next,
-            next.mode.strictness > now.at.mode.strictness || next.isResting && !now.at.isResting
+            next.effectiveMode.strictness > now.at.effectiveMode.strictness || next.isResting && !now.at.isResting
         else { return nil }
         let left = Date(millisecondsSince1970: until).timeIntervalSince(date)
         return left > 0 && left <= Self.countdown ? left : nil
@@ -239,6 +290,11 @@ final class KidsControlModel {
     /// The live channel said what the child may do now.
     func heard(_ now: KidsNow) {
         isOffline = false
+        apply(now)
+    }
+
+    /// Updates permissions locally while keeping the current connectivity state.
+    func apply(_ now: KidsNow) {
         let answerEnded = !(self.now?.at.waiting ?? false) && now.at.waiting
         self.now = now
         if answerEnded { request = nil }
@@ -265,6 +321,12 @@ final class KidsControlModel {
         if request.id == self.request?.id || (self.request == nil && request.viewer == nil) {
             self.request = request
         }
+    }
+
+    /// The server time estimated from the cached monotonic anchor while offline.
+    var offlineTrustedTimeMs: Int64? {
+        guard isOffline, cache.copy != nil else { return nil }
+        return cache.moments(clock).first
     }
 
     /// Without the server: what the signed copy says, away, at the place this device says.
@@ -305,6 +367,17 @@ final class KidsControlModel {
         if let retryAt, retryAt > Date() { return }
         retryAt = nil
         request = nil
+        await ask(.open, itemID: nil, using: client, profileID: profileID)
+    }
+
+    /// The big button of the resting page: asks the grown-ups to open Lobby now (D-075).
+    func askFromRest(using client: LobbyClient, profileID: String?) async {
+        guard case .resting(let info) = screen, info.canAsk else { return }
+        if let retryAt, retryAt > Date() { return }
+        retryAt = nil
+        request = nil
+        sendingFromRest = true
+        defer { sendingFromRest = false }
         await ask(.open, itemID: nil, using: client, profileID: profileID)
     }
 

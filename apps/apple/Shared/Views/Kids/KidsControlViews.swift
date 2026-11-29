@@ -28,6 +28,7 @@ struct KidsControlPage: View {
             .multilineTextAlignment(.center)
             .accessibilityElement(children: .combine)
             if case .asking(let asking) = screen { askingFooter(asking) }
+            if case .resting(let resting) = screen, resting.canAsk { restingAsk(resting) }
             Spacer(minLength: 0)
         }
         .padding(AppTheme.Space.xl)
@@ -41,6 +42,20 @@ struct KidsControlPage: View {
         }
         .background(KidsTheme.page(contrast).ignoresSafeArea())
         .foregroundStyle(.white)
+    }
+
+    /// The big "Ask Mum": even in Nothing, the child may ask; the grown-up can still say no.
+    private func restingAsk(_ resting: KidsResting) -> some View {
+        var wait = false
+        if case .tooMany = resting.asked { wait = true }
+        return Button(KidsAskText.button(app.kidsControl.askNames)) {
+            Task { await app.askKidsFromRest() }
+        }
+        .buttonStyle(ProminentButtonStyle())
+        .controlSize(.extraLarge)
+        .frame(maxWidth: 420)
+        .disabled(wait)
+        .accessibilityIdentifier("kids-ask-from-rest")
     }
 
     private var title: String {
@@ -77,6 +92,15 @@ struct KidsCountdown: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        // "Turn off with countdown" is the big one; the small line is for the schedule's switch.
+        if app.kidsControl.now?.countdown != nil {
+            KidsTurnOffBanner()
+        } else {
+            scheduled
+        }
+    }
+
+    private var scheduled: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
             if let left = app.kidsControl.countdown(at: context.date) {
                 Text(KidsCountdownText.text(left: left, next: app.kidsControl.now?.next))

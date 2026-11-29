@@ -24,6 +24,8 @@ struct TVKidsRootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // "Turn off with countdown": big, at the top, by the server's clock.
+        .overlay(alignment: .top) { KidsTurnOffBanner().padding(.top, 40) }
         .environment(\.lobbyIsPlayful, true)
         .preferredColorScheme(.dark)
         .onChange(of: tabs, initial: true) { _, tabs in

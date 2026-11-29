@@ -62,6 +62,70 @@ import Testing
         #expect(KidsPlanResolver.modeAt(asking, Self.context(), at: seven).waiting)
     }
 
+    @Test func anOfflineRestGrantExpiresAndYieldsToALaterOverride() {
+        let now = Self.tuesday4pm
+        let plan = KidsPlan(defaultMode: .nothing, music: true)
+        let watch = KidsGrant(id: "rest", mode: .everything, until: now + Self.minute, at: now - 1, lifts: true)
+        var context = Self.context { $0.grants = [watch] }
+        let allowed = KidsPlanResolver.resolve(plan, context, at: now)
+        #expect(allowed.at.video == .all)
+        #expect(allowed.at.grantId == watch.id)
+        #expect(allowed.at.effectiveMode == .everything)
+        let listening = KidsPlanResolver.modeAt(KidsPlan(defaultMode: .listening, music: true), context, at: now)
+        #expect(KidsPlanResolver.stricter(allowed.at, listening) == listening)
+        #expect(allowed.until == watch.until)
+        #expect(allowed.next?.isResting == true)
+
+        context.override = KidsOverride(mode: .nothing, until: watch.until, setAt: now)
+        #expect(KidsPlanResolver.modeAt(plan, context, at: now).isResting)
+    }
+
+    @Test func turnsOffWhenACountdownIsDueAndHoldsForItsLength() {
+        let due = Self.tuesday4pm + 5 * Self.minute
+        let countdown = KidsOffCountdown(endsAt: due, until: due + 30 * Self.minute, setAt: Self.tuesday4pm)
+        let context = Self.context { $0.countdown = countdown }
+        // Until it is due the plan holds, and says when Lobby turns off.
+        let before = KidsPlanResolver.resolve(Self.plan, context, at: Self.tuesday4pm)
+        #expect(before.at.mode == .everything)
+        #expect(before.countdown == countdown)
+        #expect(before.until == due)
+        // At zero: Nothing, for its length, then as the plan says.
+        let at = KidsPlanResolver.resolve(Self.plan, context, at: due)
+        #expect(at.at.isResting && at.at.reason == .override && at.countdown == nil)
+        #expect(at.until == due + 30 * Self.minute)
+        #expect(KidsPlanResolver.modeAt(Self.plan, context, at: due + 30 * Self.minute).mode == .everything)
+        // What an override says until then is left alone.
+        let rest = KidsOverride(mode: .listening, until: due + 60 * Self.minute)
+        let both = Self.context {
+            $0.countdown = countdown
+            $0.override = rest
+        }
+        #expect(KidsPlanResolver.modeAt(Self.plan, both, at: Self.tuesday4pm).mode == .listening)
+        #expect(KidsPlanResolver.modeAt(Self.plan, both, at: due).mode == .nothing)
+        var answered = both
+        answered.grants = [KidsGrant(id: "earlier", mode: .everything, until: countdown.until, at: due - 1, lifts: true)]
+        #expect(KidsPlanResolver.modeAt(Self.plan, answered, at: due).isResting)
+        answered.grants[0].at = due
+        #expect(KidsPlanResolver.modeAt(Self.plan, answered, at: due).video == .all)
+    }
+
+    @Test func readsACountdownOfTheServerAndTurnsOffOfflineOnTime() throws {
+        let due = Self.tuesday4pm + 5 * Self.minute
+        let json = #"{"mode":"everything","reason":"default","browse":true,"video":"all","titles":[],"listening":true,"waiting":false,"grantId":null,"until":null,"next":null,"countdown":{"endsAt":\#(due),"until":\#(due + 600_000),"setAt":\#(Self.tuesday4pm)}}"#
+        let now = try LobbyJSON.decoder().decode(KidsNow.self, from: Data(json.utf8))
+        #expect(now.countdown == KidsOffCountdown(endsAt: due, until: due + 600_000, setAt: Self.tuesday4pm))
+        // The signed copy carries it: with no server, the device still turns off on time.
+        let start = Clock(wallMs: Self.tuesday4pm, monotonicMs: 1_000, bootSession: "a")
+        var cache = KidsPlanCache()
+        try cache.accept(try Self.me(countdown: now.countdown), deviceID: "tablet", clock: start)
+        #expect(cache.now(place: .outside, clock: start).countdown?.endsAt == due)
+        var later = start
+        later.monotonicMs += 5 * 60_000
+        later.wallMs += 5 * 60_000
+        let off = cache.now(place: .outside, clock: later)
+        #expect(off.at.isResting && off.countdown == nil)
+    }
+
     @Test func followsTheScheduleWhereItCannotTellUnlessAsked() {
         var plan = KidsPlan(music: true)
         plan.places = [
@@ -143,12 +207,14 @@ import Testing
 
     static let key = Curve25519.Signing.PrivateKey()
 
-    static func me(plan: KidsPlan = Self.plan, issuedAt: Int64 = tuesday4pm, deviceID: String = "tablet", key: Curve25519.Signing.PrivateKey = key)
-        throws -> KidsMe
+    static func me(
+        plan: KidsPlan = Self.plan, issuedAt: Int64 = tuesday4pm, deviceID: String = "tablet", key: Curve25519.Signing.PrivateKey = key,
+        countdown: KidsOffCountdown? = nil
+    ) throws -> KidsMe
     {
         let copy = KidsPlanCopy(
             v: 1, profileId: "yeva", deviceId: deviceID, issuedAt: issuedAt, validUntil: issuedAt + 7 * 24 * 60 * minute,
-            timeZone: "Europe/Amsterdam", plan: plan, override: nil, grants: [],
+            timeZone: "Europe/Amsterdam", plan: plan, override: nil, countdown: countdown, grants: [],
             screenTime: .init(day: "2026-11-24", seconds: 0))
         let payload = try LobbyJSON.encoder().encode(copy)
         let signature = try key.signature(for: payload)

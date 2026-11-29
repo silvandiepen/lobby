@@ -761,6 +761,172 @@ describe("Ask first", () => {
   });
 });
 
+describe("Asking from rest", () => {
+  const ask = async () =>
+    call<{ request: { id: string; state: string } }>(tablet.token, "POST", "/v1/me/kids/requests", {
+      kind: "open",
+    });
+  const answer = (id: string, body: object) =>
+    call(admin.token, "POST", `/v1/kids/requests/${id}/answer`, body);
+
+  it("asks from Nothing, and a Watch lifts the rest for its length", async () => {
+    await setPlan({ defaultMode: "nothing" });
+    expect(await reach()).toEqual({ library: 403, play: 403, music: 403 });
+    const asked = await ask();
+    expect(asked.status).toBe(201);
+    // The grown-ups hear of it, as for Ask to open.
+    const waiting = await call<{ requests: { id: string; kind: string }[] }>(
+      admin.token,
+      "GET",
+      "/v1/kids/requests",
+    );
+    expect(waiting.body.requests).toMatchObject([{ id: asked.body.request.id, kind: "open" }]);
+    expect((await answer(asked.body.request.id, { answer: "watch", minutes: 30 })).status).toBe(
+      200,
+    );
+    expect(await reach()).toEqual({ library: 200, play: 200, music: 200 });
+    clock.now += 29 * MINUTE;
+    expect((await reach()).library).toBe(200);
+    clock.now += 2 * MINUTE;
+    expect(await reach()).toEqual({ library: 403, play: 403, music: 403 });
+  });
+
+  it("uses the stricter device's effective access for the grown-up's glance", async () => {
+    await setPlan({
+      defaultMode: "listening",
+      places: [
+        {
+          id: "school",
+          name: "School",
+          latitude: 52.37,
+          longitude: 4.89,
+          radiusMeters: 300,
+          mode: "nothing",
+        },
+      ],
+    });
+    expect(
+      (await call(admin.token, "PATCH", `/v1/devices/${tv.id}`, { kidsProfileId: kid })).status,
+    ).toBe(200);
+    expect(
+      (await call(tablet.token, "PUT", "/v1/me/kids/place", { state: "inside", placeId: "school" }))
+        .status,
+    ).toBe(200);
+    const asked = await ask();
+    expect(asked.status).toBe(201);
+    expect((await answer(asked.body.request.id, { answer: "watch", minutes: 30 })).status).toBe(
+      200,
+    );
+    expect(control.state(kid, tablet.id, false)).toMatchObject({ mode: "nothing", video: "all" });
+    expect(control.glance(kid)).toMatchObject({ mode: "listening", video: "none" });
+  });
+
+  it("lets Listen lift only the music, and falls back to an hour when nothing switches", async () => {
+    await setPlan({ defaultMode: "nothing" });
+    const { id } = (await ask()).body.request;
+    await answer(id, { answer: "listen" });
+    expect(await reach()).toEqual({ library: 403, play: 403, music: 200 });
+    clock.now += 59 * MINUTE;
+    expect((await reach()).music).toBe(200);
+    clock.now += 2 * MINUTE;
+    expect((await reach()).music).toBe(403);
+  });
+
+  it("keeps the rest on No, and on a question that expired", async () => {
+    await setPlan({ defaultMode: "nothing" });
+    const no = await ask();
+    const declined = await answer(no.body.request.id, { answer: "no" });
+    expect((declined.body as { request: { state: string } }).request.state).toBe("declined");
+    expect(await reach()).toEqual({ library: 403, play: 403, music: 403 });
+    const second = (await ask()).body.request.id;
+    clock.now += 10 * MINUTE;
+    const seen = await call<{ request: { state: string } }>(
+      tablet.token,
+      "GET",
+      `/v1/me/kids/requests/${second}`,
+    );
+    expect(seen.body.request.state).toBe("expired");
+    expect((await answer(second, { answer: "watch" })).status).toBe(409);
+    expect((await reach()).library).toBe(403);
+  });
+
+  it("is limited as asking to open is: one at a time, six an hour", async () => {
+    await setPlan({ defaultMode: "nothing" });
+    const first = (await ask()).body.request.id;
+    expect((await ask()).body.request.id).toBe(first);
+    await call(tablet.token, "DELETE", `/v1/me/kids/requests/${first}`);
+    for (let n = 1; n < REQUESTS_PER_HOUR; n += 1) {
+      const id = (await ask()).body.request.id;
+      await call(tablet.token, "DELETE", `/v1/me/kids/requests/${id}`);
+    }
+    expect((await ask()).status).toBe(429);
+    clock.now += 61 * MINUTE;
+    expect((await ask()).status).toBe(201);
+  });
+
+  it("asks while the screen time is up, and never for a title", async () => {
+    await setPlan({
+      screenTime: { weekdayMinutes: 1, weekendMinutes: null, whenOut: "nothing" },
+    });
+    clock.now += 61_000;
+    await call(tablet.token, "PUT", `/v1/profiles/${kid}/progress/${item("Balloon").id}`, {
+      opId: "a",
+      baseRevision: null,
+      positionMs: 0,
+      durationMs: 3_600_000,
+      completed: false,
+      updatedAt: clock.now,
+    });
+    clock.now += 61_000;
+    await call(tablet.token, "PUT", `/v1/profiles/${kid}/progress/${item("Balloon").id}`, {
+      opId: "b",
+      baseRevision: null,
+      positionMs: 61_000,
+      durationMs: 3_600_000,
+      completed: false,
+      updatedAt: clock.now,
+    });
+    expect((await reach()).library).toBe(403);
+    const asked = await ask();
+    expect(asked.status).toBe(201);
+    const title = await call(tablet.token, "POST", "/v1/me/kids/requests", {
+      kind: "title",
+      itemId: item("Balloon").id,
+    });
+    expect(title.status).toBe(409);
+  });
+
+  it("does not ask when nothing needs asking", async () => {
+    await setPlan({ defaultMode: "everything" });
+    expect((await ask()).status).toBe(409);
+  });
+
+  it("still asks under a grown-up's override of Nothing, which stays above an older answer", async () => {
+    await setPlan({ defaultMode: "everything" });
+    const set = (mode: string) =>
+      call(admin.token, "PUT", `/v1/profiles/${kid}/kids/override`, { mode, minutes: 120 });
+    await set("nothing");
+    expect((await reach()).library).toBe(403);
+    const { id } = (await ask()).body.request;
+    await answer(id, { answer: "watch", minutes: 30 });
+    expect((await reach()).library).toBe(200);
+    // The grown-up puts it to rest again after that: the override wins over the older answer.
+    clock.now += MINUTE;
+    await set("nothing");
+    expect((await reach()).library).toBe(403);
+  });
+
+  it("does not let an answer under Ask first lift a later Nothing", async () => {
+    clock.now = Date.parse("2026-11-24T18:00:00Z"); // 19:00
+    await setPlan({ defaultMode: "ask", blocks: [{ ...bedtime, mode: "nothing" }] });
+    const { id } = (await ask()).body.request;
+    await answer(id, { answer: "watch", minutes: 120 });
+    expect((await reach()).library).toBe(200);
+    clock.now = Date.parse("2026-11-24T18:45:00Z"); // 19:45, bedtime holds
+    expect((await reach()).library).toBe(403);
+  });
+});
+
 describe("the grown-ups' answers", () => {
   const ask = async () =>
     (await call<{ request: { id: string } }>(tablet.token, "POST", "/v1/me/kids/requests", {})).body
@@ -1367,6 +1533,7 @@ describe("the live channel and Play On", () => {
     expect(glances(mac).at(-1)?.data).toMatchObject({ mode: "everything", reason: "default" });
     // Only these few words, not the whole state of the child.
     expect(Object.keys(glances(mac).at(-1)?.data ?? {}).sort()).toEqual([
+      "countdown",
       "mode",
       "profileId",
       "reason",
@@ -1378,6 +1545,173 @@ describe("the live channel and Play On", () => {
     expect(glances(phone)).toEqual([]);
     expect(glances(kidsTablet)).toEqual([]);
     expect(kidsTablet.some((one) => one.event === "kidsMode")).toBe(true);
+  });
+
+  it("tells grown-ups when a rest grant is switched from Watch to Listen", async () => {
+    await setPlan({ defaultMode: "nothing" });
+    const mac = listen(admin.id, "mac-1");
+    const asked = await call<{ request: { id: string } }>(
+      tablet.token,
+      "POST",
+      "/v1/me/kids/requests",
+      { kind: "open" },
+    );
+    expect(asked.status).toBe(201);
+    expect(
+      (
+        await call(admin.token, "POST", `/v1/kids/requests/${asked.body.request.id}/answer`, {
+          answer: "watch",
+          minutes: 30,
+        })
+      ).status,
+    ).toBe(200);
+    await settle();
+    const glance = () => mac.filter((one) => one.event === "kidsGlance").at(-1)?.data;
+    const watch = glance();
+    expect(watch).toMatchObject({ mode: "everything", until: clock.now + 30 * MINUTE });
+
+    expect(
+      (
+        await call(admin.token, "PATCH", `/v1/profiles/${kid}/kids/answer`, {
+          answer: "listen",
+        })
+      ).status,
+    ).toBe(200);
+    await settle();
+    expect(glance()).toMatchObject({ mode: "listening", until: watch?.["until"] });
+  });
+
+  describe("turn off with a countdown", () => {
+    const countdown = (body: Record<string, unknown>) =>
+      call<{
+        now: {
+          mode: string;
+          until: number | null;
+          countdown: { endsAt: number; until: number; setAt: number } | null;
+        };
+      }>(admin.token, "PUT", `/v1/profiles/${kid}/kids/countdown`, body);
+
+    it("sets one: nothing changes until it is due, then Lobby rests", async () => {
+      const set = await countdown({ seconds: 300, minutes: 30 });
+      expect(set.status).toBe(200);
+      expect(set.body.now.countdown).toEqual({
+        endsAt: clock.now + 5 * MINUTE,
+        until: clock.now + 35 * MINUTE,
+        setAt: clock.now,
+      });
+      expect(set.body.now.mode).toBe("everything");
+      expect((await reach()).library).toBe(200);
+      clock.now += 5 * MINUTE - 1000;
+      expect((await reach()).library).toBe(200);
+      // The guard refuses playback after zero, with no tick and no device told.
+      clock.now += 1000;
+      expect((await reach()).library).toBe(403);
+      const rest = await call<{ now: { mode: string; reason: string; countdown: unknown } }>(
+        admin.token,
+        "GET",
+        `/v1/profiles/${kid}/kids/plan`,
+      );
+      expect(rest.body.now).toMatchObject({ mode: "nothing", reason: "override", countdown: null });
+      // It then holds for the length said, and ends.
+      clock.now += 30 * MINUTE;
+      expect((await reach()).library).toBe(200);
+    });
+
+    it("cancels it", async () => {
+      await countdown({ seconds: 60 });
+      expect((await call(admin.token, "DELETE", `/v1/profiles/${kid}/kids/countdown`)).status).toBe(
+        200,
+      );
+      clock.now += 2 * MINUTE;
+      expect((await reach()).library).toBe(200);
+    });
+
+    it("turns off now, for the length it was said to last", async () => {
+      await countdown({ seconds: 600, minutes: 20 });
+      const now = await call<{ now: { mode: string; until: number; countdown: unknown } }>(
+        admin.token,
+        "POST",
+        `/v1/profiles/${kid}/kids/countdown/now`,
+      );
+      expect(now.status).toBe(200);
+      expect(now.body.now).toMatchObject({
+        mode: "nothing",
+        until: clock.now + 20 * MINUTE,
+        countdown: null,
+      });
+      expect((await reach()).library).toBe(403);
+      expect(
+        (await call(admin.token, "POST", `/v1/profiles/${kid}/kids/countdown/now`)).status,
+      ).toBe(409);
+    });
+
+    it("is due while the device is offline: the signed plan carries it", async () => {
+      await countdown({ seconds: 120, minutes: 10 });
+      const me = await call<{ signed: { payload: string } }>(tablet.token, "GET", "/v1/me/kids");
+      const signed = JSON.parse(Buffer.from(me.body.signed.payload, "base64url").toString()) as {
+        countdown: { endsAt: number; until: number };
+      };
+      expect(signed.countdown).toMatchObject({
+        endsAt: clock.now + 2 * MINUTE,
+        until: clock.now + 12 * MINUTE,
+      });
+      // Nothing ticked in between: the plan's own clock still switches it off.
+      clock.now += 3 * MINUTE;
+      expect(control.state(kid, tablet.id, false)).toMatchObject({
+        mode: "nothing",
+        countdown: null,
+      });
+    });
+
+    it("is told to the child's device and the admins, and when it is due", async () => {
+      const mac = listen(admin.id, "mac-1");
+      const kidsTablet = listen(tablet.id, "tablet-1");
+      await settle();
+      await countdown({ seconds: 60, minutes: 10 });
+      await settle();
+      const due = clock.now + MINUTE;
+      expect(mac.filter((one) => one.event === "kidsGlance").at(-1)?.data["countdown"]).toEqual({
+        endsAt: due,
+        until: due + 10 * MINUTE,
+        setAt: due - MINUTE,
+      });
+      const mode = kidsTablet.filter((one) => one.event === "kidsMode").at(-1);
+      expect(mode?.data["now"]).toMatchObject({ mode: "everything", countdown: { endsAt: due } });
+      expect(typeof mode?.data["serverTime"]).toBe("number");
+      clock.now += MINUTE;
+      control.tick();
+      await settle();
+      expect(
+        kidsTablet.filter((one) => one.event === "kidsMode").at(-1)?.data["now"],
+      ).toMatchObject({
+        mode: "nothing",
+        countdown: null,
+      });
+    });
+
+    it("keeps an override that runs until it is due, and a mode said now wins", async () => {
+      await call(admin.token, "PUT", `/v1/profiles/${kid}/kids/override`, {
+        mode: "listening",
+        minutes: 60,
+      });
+      const set = await countdown({ seconds: 60, minutes: 5 });
+      expect(set.body.now.mode).toBe("listening");
+      await call(admin.token, "PUT", `/v1/profiles/${kid}/kids/override`, {
+        mode: "everything",
+        minutes: 60,
+      });
+      clock.now += 2 * MINUTE;
+      expect((await reach()).library).toBe(200);
+    });
+
+    it("refuses lengths that make no sense, and a child's device", async () => {
+      expect((await countdown({ seconds: 1 })).status).toBe(400);
+      expect((await countdown({ seconds: "soon" })).status).toBe(400);
+      expect(
+        (await call(tablet.token, "PUT", `/v1/profiles/${kid}/kids/countdown`, { seconds: 60 }))
+          .status,
+      ).toBe(404);
+    });
   });
 
   it("tells the admins at a switch of the schedule", async () => {

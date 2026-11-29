@@ -193,7 +193,7 @@ In the order of strictness, strictest first: **Nothing**, **Only listening**, **
 | Ask per title | The kids screens; a film's Play is **Ask to Watch** | The kids screens with Play; the server refuses the film (`403 kids_mode`). Ask to watch on the TV is **not built** |
 | Only listening | "Time to listen": Stories and Music, nothing to watch | The child's page and Stories: "Time to listen", stories and music. Without music for the child: "Films and series come back later." |
 | Ask to open | Only the asking page: "Asking Mum and Dad…", with Try again after No or no answer | The same words, without Try again: after No or no answer the TV keeps saying so until the mode changes (`TVKidsControlPage`). Try again on the TV is **not built** |
-| Nothing | "Lobby is resting" and when it opens again | The same |
+| Nothing | "Lobby is resting" and when it opens again, with a big **Ask Mum** that sends the same question as Ask to open (D-075); "Asking Mum…" while it waits and a kind "Not now" after No | "Lobby is resting" and when it opens again. Asking from the TV is **not built** |
 
 On the TV the child's own page (picture, Change Picture, For Grown-ups) stays in every mode.
 
@@ -252,6 +252,8 @@ On Settings → Viewers and → Kids (and Devices and Viewers in the sidebar) ea
 A grown-up who manages the household (or the server), with a grown-up in front of the device, can set
 a kid's mode without going through Settings. It is the same override as **When and what > Now**
 (`PUT /v1/profiles/{id}/kids/override`), not a second path.
+
+**Turn off with countdown** (D-077) sits next to Nothing in the sheet and in the viewer picker's long press: 1, 2, 5 (default), 10, 15 minutes or Other. The child's screens show a big "Lobby rests in 4:32" ring at the top, over a film or a story that goes on, and at zero Lobby rests. While it runs, the sheet and the card say "Turning off in 4:32" with Cancel and Now.
 
 - **Home**: "Kids right now", one card per child with the mode in words ("Only listening · until
   14:00", "Resting", "Everything", "Asking…"). A tap opens the quick sheet: four modes (one tap applies

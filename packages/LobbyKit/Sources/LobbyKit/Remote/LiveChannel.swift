@@ -119,7 +119,9 @@ public struct LiveEventParser: Sendable {
                     var lock: Bool?
                 }
                 let body = try decoder.decode(Body.self, from: data)
-                return .kidsMode(profileID: body.profileId, now: body.now, lock: body.lock)
+                var now = body.now
+                now.servedAt = time > 0 ? time : nil
+                return .kidsMode(profileID: body.profileId, now: now, lock: body.lock)
             case "kidsGlance":
                 struct Body: Decodable {
                     var profileId: String

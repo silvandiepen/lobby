@@ -19,7 +19,7 @@ A kids viewer is always in exactly one of these. Order matters: it is the order 
 | **Everything** | Films, series, trailers, music and audiobooks, downloads, Play On | "Watch and listen" |
 | **Ask first** | Nothing until a grown-up answers (see the two kinds below) | "Ask Mum or Dad" |
 | **Only listening** | Music and audiobooks (soundtracks are music). No video of any kind: no films, no episodes, no trailers, no Play On, no waking a TV | "Time to listen" |
-| **Nothing** | Nothing. The app shows "Lobby is resting" and when it opens again | "Lobby is resting" |
+| **Nothing** | Nothing. The app shows "Lobby is resting" and when it opens again, and a big "Ask Mum" (D-075) | "Lobby is resting" |
 
 **Ask first** has two kinds, chosen per kids viewer:
 

@@ -5,7 +5,7 @@ import type { Database } from "../db/database.ts";
 import { ApiError } from "../http/app.ts";
 import { HOUSEHOLD_ACTIVE, OWNER_HOUSEHOLD } from "../households/owner.ts";
 import { kidsLimits, type KidsView } from "../kids/limits.ts";
-import type { ModeNow } from "../kids/plan.ts";
+import { effectiveMode, type ModeNow } from "../kids/plan.ts";
 import { errorMessage, log } from "../log.ts";
 import { RateLimiter } from "../outside/limits.ts";
 import type {
@@ -913,6 +913,7 @@ export class RemoteHub {
         now.listening,
         now.waiting,
         now.until,
+        now.countdown,
       ]);
       if (one.kidsTold === key) continue;
       one.kidsTold = key;
@@ -937,10 +938,11 @@ export class RemoteHub {
       const now = kids.glance(child);
       const data = {
         profileId: child,
-        mode: now.mode,
+        mode: effectiveMode(now),
         until: now.until,
         reason: now.reason,
         waiting: now.waiting,
+        countdown: now.countdown,
       };
       const key = JSON.stringify(data);
       for (const one of sessions) {

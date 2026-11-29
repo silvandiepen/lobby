@@ -46,6 +46,20 @@ enum KidModeLengthChoice: String, AppEnum {
     }
 }
 
+/// How long until Lobby turns off, for "Turn off Tig in 5 minutes"; Siri fills phrases with choices.
+enum KidCountdownChoice: Int, AppEnum {
+    case oneMinute = 1, twoMinutes = 2, fiveMinutes = 5, tenMinutes = 10, fifteenMinutes = 15
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Countdown"
+    static let caseDisplayRepresentations: [KidCountdownChoice: DisplayRepresentation] = [
+        .oneMinute: "1 minute",
+        .twoMinutes: "2 minutes",
+        .fiveMinutes: "5 minutes",
+        .tenMinutes: "10 minutes",
+        .fifteenMinutes: "15 minutes",
+    ]
+}
+
 /// A kid of the active server's household. Only a grown-up who manages it is offered any.
 struct KidEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Kid"
@@ -133,6 +147,42 @@ struct SetKidModeIntent: AppIntent {
     }
 }
 
+/// "Turn off Tig in 5 minutes": Lobby goes to Nothing for a kid after a countdown that the kid sees.
+struct TurnOffKidIntent: AppIntent {
+    static let title: LocalizedStringResource = "Turn Off Kid with Countdown"
+    static let description = IntentDescription(
+        "Turns Lobby off for a child after a countdown that their screen shows, and keeps it off until the next switch.",
+        categoryName: "Kids")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Kid") var kid: KidEntity
+    @Parameter(title: "Countdown", default: .fiveMinutes, requestValueDialog: "In how long?") var countdown: KidCountdownChoice
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Turn off \(\.$kid) in \(\.$countdown)")
+    }
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let app = await KidModeIntentBridge.app() else { throw KidModeIntentFailure.notReady }
+        let profile: Profile
+        do {
+            profile = try KidModeIntentResolver.resolve(kid.id, in: app.profiles, isManager: app.isManager, isKidsMode: app.isKidsMode)
+        } catch KidModeIntentError.notAnAdmin {
+            throw KidModeIntentFailure.notAnAdmin
+        } catch {
+            throw KidModeIntentFailure.noSuchKid(kid.name)
+        }
+        let model = app.kidModeModel(for: profile)
+        model.length = .nextSwitch
+        await model.turnOff(inMinutes: countdown.rawValue)
+        if let problem = model.problem { throw KidModeIntentFailure.failed(problem) }
+        return .result(dialog: "\(profile.name): Lobby turns off in \(countdown.rawValue) \(countdown.rawValue == 1 ? "minute" : "minutes").")
+    }
+}
+
 enum KidModeIntentFailure: Error, CustomLocalizedStringResourceConvertible {
     case notReady, notAnAdmin, noSuchKid(String), failed(String)
 
@@ -165,5 +215,10 @@ struct LobbyShortcuts: AppShortcutsProvider {
             intent: SetKidModeIntent(mode: .nothing),
             phrases: ["Set \(\.$kid) to nothing in \(.applicationName)", "Pause \(\.$kid) in \(.applicationName)"],
             shortTitle: "Nothing", systemImageName: "moon.zzz")
+        AppShortcut(
+            intent: TurnOffKidIntent(),
+            // A phrase holds one parameter: Siri asks "In how long?" when it is not said in Shortcuts.
+            phrases: ["Turn off \(\.$kid) with a countdown in \(.applicationName)", "Turn off \(\.$kid) soon in \(.applicationName)"],
+            shortTitle: "Turn Off with Countdown", systemImageName: "timer")
     }
 }

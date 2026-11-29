@@ -100,7 +100,7 @@ struct ManagerAPI {
         return try JSONDecoder().decode(List.self, from: try await request("GET", "profiles")).profiles
     }
 
-    private func viewerID(_ name: String) async throws -> String {
+    func viewerID(_ name: String) async throws -> String {
         guard let viewer = try await viewers().first(where: { $0.name == name }) else {
             throw NSError(domain: "ManagerAPI", code: 404, userInfo: [NSLocalizedDescriptionKey: "No viewer \(name)."])
         }

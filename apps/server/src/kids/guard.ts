@@ -93,6 +93,9 @@ export const KIDS_ROUTES: Readonly<Record<string, KidsDecision>> = {
   "PUT /v1/profiles/:id/kids/override": "none",
   "PUT /v1/profiles/:id/kids/lock/:deviceId": "none",
   "DELETE /v1/profiles/:id/kids/override": "none",
+  "PUT /v1/profiles/:id/kids/countdown": "none",
+  "DELETE /v1/profiles/:id/kids/countdown": "none",
+  "POST /v1/profiles/:id/kids/countdown/now": "none",
   "PATCH /v1/profiles/:id/kids/answer": "none",
   "DELETE /v1/profiles/:id/kids/answer": "none",
   // Push tokens and the push key: a child's device is told nothing, so it has none.

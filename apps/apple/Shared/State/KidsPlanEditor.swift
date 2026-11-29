@@ -79,6 +79,14 @@ enum KidsAskText {
         return "Asking \(names.dropLast().joined(separator: ", ")) and \(last)…"
     }
 
+    /// The resting page's button: "Ask Dad", "Ask Mum and Dad", "Ask a grown-up".
+    static func button(_ names: [String]) -> String {
+        let names = names.filter { !$0.isEmpty }
+        guard let last = names.last else { return "Ask a grown-up" }
+        if names.count == 1 { return "Ask \(last)" }
+        return "Ask \(names.dropLast().joined(separator: ", ")) and \(last)"
+    }
+
     /// "Answered by Dad — Watch for 1 h", "Answered by Mum — Listen until 19:30", "Answered by Dad — Not now".
     static func answered(_ request: KidsRequest, now: Date = Date()) -> String {
         let who = request.answeredByName.map { "Answered by \($0)" } ?? "Answered"
