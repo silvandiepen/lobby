@@ -96,6 +96,19 @@ final class ManagerMacUITests: MacUITestCase {
         sidebarAttachment.name = "mac-sidebar-devices"
         sidebarAttachment.lifetime = .keepAlways
         self.add(sidebarAttachment)
+
+        let splitter = waitFor(app.splitters.firstMatch, "The sidebar divider")
+        let startingWidth = splitter.frame.midX - app.windows.firstMatch.frame.minX
+        let divider = splitter.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        divider.press(forDuration: 0.2, thenDragTo: divider.withOffset(CGVector(dx: 64, dy: 0)))
+        let resizedWidth = splitter.frame.midX - app.windows.firstMatch.frame.minX
+        XCTAssertGreaterThan(resizedWidth, startingWidth + 30)
+        app.terminate()
+        launch(namespace: "mac-ui-tests-manager-layout", clean: false)
+        waitFor(element("sidebar.Devices and Viewers"), "The manager's sidebar after relaunch")
+        waitFor(splitter, "The restored sidebar divider")
+        let restoredWidth = splitter.frame.midX - app.windows.firstMatch.frame.minX
+        XCTAssertEqual(restoredWidth, resizedWidth, accuracy: 5)
     }
 
     /// A Mac paired as a viewer browses and plays, and has none of the manager's tools.
