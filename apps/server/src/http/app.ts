@@ -98,6 +98,7 @@ import { homeGuard, isNearby, isTailnet, peerAddress } from "./home.ts";
 import { BusyError } from "../gate.ts";
 import { createAssetLookup } from "./playback-assets.ts";
 import type { VideoTags } from "../library/video-tags.ts";
+import { musicSourcesFor } from "../music/kids.ts";
 import { mediaTypeFor } from "./range.ts";
 import { serveLibraryFile } from "./serve-file.ts";
 
@@ -174,6 +175,8 @@ export interface AppEnv {
     device: Device;
     /** What the device may see; null for a device without limits. */
     kids: KidsView | null;
+    /** The music folders a child hears; null for everything. */
+    musicSources: string[] | null;
   };
 }
 
@@ -673,7 +676,7 @@ export function createApp(deps: AppDeps, entrance: "home" | "outside" = "home"):
         const plan = control.plan(profileId);
         if (!plan.music) return null;
         const state = control.state(profileId, deviceId, control.isAway(deviceId, false));
-        return { allowed: state.listening, sources: plan.musicSourceIds };
+        return { allowed: state.listening, sources: musicSourcesFor(db, plan.musicSourceIds) };
       },
     };
     const listening = hub.kids.listening;

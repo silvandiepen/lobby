@@ -87,7 +87,13 @@ export interface MusicFixture {
 }
 
 export async function setUpMusic(
-  options: { stabilityMs?: number; maxCacheGb?: number; forgetAfterMs?: number } = {},
+  options: {
+    stabilityMs?: number;
+    maxCacheGb?: number;
+    forgetAfterMs?: number;
+    /** Which of the two folders are for the children. */
+    kids?: { music?: boolean; books?: boolean };
+  } = {},
 ): Promise<MusicFixture> {
   const dir = makeTempDir("lobby-music-");
   const music = join(dir, "Music");
@@ -99,8 +105,8 @@ export async function setUpMusic(
   const unplugged = new Set<string>();
   const db = new Database(join(dir, "lobby.db"));
   const roots: MusicRootConfig[] = [
-    { path: music, name: "Our Music", hint: "music" },
-    { path: books, name: "Our Books", hint: "audiobooks" },
+    { path: music, name: "Our Music", hint: "music", kids: options.kids?.music ?? false },
+    { path: books, name: "Our Books", hint: "audiobooks", kids: options.kids?.books ?? false },
   ];
   const library = new MusicLibrary(
     db,

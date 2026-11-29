@@ -18,9 +18,9 @@ struct KidsStoriesPage: View {
 
     var body: some View {
         let music = app.music
-        let books = music.isAvailable ? music.catalogue.sortedBooks : []
-        let albums = music.isAvailable ? music.catalogue.sortedAlbums : []
-        let begun = app.continueListening
+        let books = music.isAvailable ? app.kidsMusic.sortedBooks : []
+        let albums = music.isAvailable ? app.kidsMusic.sortedAlbums : []
+        let begun = app.kidsContinueListening
         GeometryReader { proxy in
             let room = max(200, proxy.size.width - 2 * KidsTheme.margin)
             ScrollView {
@@ -32,6 +32,13 @@ struct KidsStoriesPage: View {
                     }
                     if !begun.isEmpty {
                         KidsKeepListeningRow(books: begun, room: room, isWide: isWide)
+                    }
+                    // What was added lately, to hear first: only sound here.
+                    let new = app.kidsEntries(of: .new).filter { if case .title = $0.kind { false } else { true } }
+                    if new.count >= 2 {
+                        KidsTileRow(
+                            title: "New", entries: Array(new.prefix(KidsOverview.rowLength)),
+                            width: isWide ? 210 : 172, showsSeeAll: false)
                     }
                     if !books.isEmpty {
                         VStack(alignment: .leading, spacing: AppTheme.Space.m) {
@@ -57,12 +64,14 @@ struct KidsStoriesPage: View {
                                 .padding(.horizontal, KidsTheme.margin)
                             grid(room: room) { width in
                                 ForEach(albums) { album in
+                                    let player = app.music.player
                                     Button {
-                                        app.listen(to: album)
+                                        app.togglePlayback(of: album)
                                     } label: {
                                         KidsCoverTile(
                                             title: album.title, coverID: album.coverId, width: width, fraction: nil,
-                                            symbol: AppSymbol.albums, playsAtOnce: true)
+                                            symbol: AppSymbol.albums, playsAtOnce: true,
+                                            isPlaying: player.isPlaying && player.isCurrent(album: album.id))
                                     }
                                     .buttonStyle(.kidsPlayer)
                                     .accessibilityAddTraits(.startsMediaSession)
@@ -168,6 +177,8 @@ struct KidsCoverTile: View {
     let fraction: Double?
     var symbol = AppSymbol.audiobooks
     var playsAtOnce = false
+    /// The sound of it plays now.
+    var isPlaying = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Space.s) {
@@ -180,7 +191,7 @@ struct KidsCoverTile: View {
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if playsAtOnce {
-                        KidsPlayCircle(size: max(40, width * 0.24))
+                        KidsPlayCircle(size: max(40, width * 0.24), isPlaying: isPlaying)
                             .padding(AppTheme.Space.s)
                     }
                 }
@@ -263,7 +274,7 @@ struct KidsStoryView: View {
     private var isWide: Bool { sizeClass == .regular }
 
     var body: some View {
-        let book = app.music.book(storyID)
+        let book = app.kidsMusic.books[storyID]
         GeometryReader { proxy in
             ScrollView {
                 if let book {
@@ -337,11 +348,16 @@ struct KidsStoryView: View {
                 .arrives(1)
             }
             HStack(spacing: AppTheme.Space.l) {
-                KidsPlayButton(title: place.label) {
+                let isThis = app.music.player.isCurrent(book: book)
+                let playing = isThis && app.music.player.isPlaying
+                KidsPlayButton(
+                    title: playing ? "Pause" : (isThis ? "Resume" : place.label),
+                    symbol: playing ? "pause.fill" : AppSymbol.play
+                ) {
                     speaker.stop()
-                    app.listen(to: book)
+                    app.togglePlayback(of: book)
                 }
-                .accessibilityLabel("\(place.label) \(book.title)")
+                .accessibilityLabel(playing ? "Pause \(book.title)" : "\(isThis ? "Resume" : place.label) \(book.title)")
                 .accessibilityIdentifier("kids.story.play")
                 KidsRoundButton(symbol: AppSymbol.sayIt, label: "Say it", size: 68, isSpeaking: speaker.isSpeaking) {
                     speaker.say(book.title)
@@ -394,7 +410,7 @@ struct KidsNowPlayingBar: View {
             let title = player.book?.title ?? track.title
             HStack(spacing: AppTheme.Space.m) {
                 Button {
-                    player.showsNowPlaying = true
+                    app.openPlayer()
                 } label: {
                     HStack(spacing: AppTheme.Space.m) {
                         MusicCover(coverID: player.currentCoverID, size: 54, radius: 12)
@@ -480,7 +496,10 @@ struct KidsNowPlaying: View {
             let wide = proxy.size.width > proxy.size.height && proxy.size.width > 700
             let cover = wide
                 ? min(proxy.size.height * 0.62, proxy.size.width * 0.4, 460)
-                : min(proxy.size.width - 2 * KidsTheme.margin - 24, proxy.size.height * 0.42, 460)
+                // The controls below take what they need; the cover takes what is left, and goes
+                // when there is none (a narrow or short window), never the controls.
+                : min(proxy.size.width - 2 * KidsTheme.margin - 24, proxy.size.height - 560, 460)
+            let room = proxy.size.width - 2 * KidsTheme.margin
             VStack(spacing: 0) {
                 topBar(player)
                 Spacer(minLength: AppTheme.Space.m)
@@ -489,11 +508,13 @@ struct KidsNowPlaying: View {
                         ? AnyLayout(HStackLayout(alignment: .center, spacing: 56))
                         : AnyLayout(VStackLayout(alignment: .center, spacing: KidsTheme.gap + 12))
                     layout {
-                        MusicCover(coverID: player.currentCoverID, size: max(160, cover), radius: 32, symbol: AppSymbol.audiobooks)
-                            .kidsFrame(radius: 32)
-                            .scaleEffect(player.isPlaying || !motion.moves ? 1 : 0.9)
-                            .animation(motion.animation(.open), value: player.isPlaying)
-                        controls(player, track: track)
+                        if cover >= 96 {
+                            MusicCover(coverID: player.currentCoverID, size: cover, radius: 32, symbol: AppSymbol.audiobooks)
+                                .kidsFrame(radius: 32)
+                                .scaleEffect(player.isPlaying || !motion.moves ? 1 : 0.9)
+                                .animation(motion.animation(.open), value: player.isPlaying)
+                        }
+                        controls(player, track: track, width: wide ? min(520, room * 0.5) : min(520, room))
                             .frame(maxWidth: 520)
                     }
                 }
@@ -559,8 +580,11 @@ struct KidsNowPlaying: View {
         .padding(.top, AppTheme.Space.m)
     }
 
-    private func controls(_ player: MusicPlayer, track: MusicTrack) -> some View {
+    /// - Parameter width: What the controls may take across; the buttons shrink to fit it.
+    private func controls(_ player: MusicPlayer, track: MusicTrack, width: CGFloat) -> some View {
         let isStory = player.book != nil
+        let playSize = min(128, width * 0.36)
+        let sideSize = min(84, width * 0.24)
         return VStack(spacing: KidsTheme.gap + 8) {
             VStack(spacing: AppTheme.Space.s) {
                 Text(player.book?.title ?? track.title)
@@ -596,19 +620,19 @@ struct KidsNowPlaying: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Position")
             .accessibilityValue("\(MusicTime.clock(player.elapsed)) of \(MusicTime.clock(player.duration))")
-            HStack(spacing: 28) {
+            HStack(spacing: min(28, width * 0.06)) {
                 if isStory {
-                    KidsRoundButton(symbol: "gobackward.15", label: "Back 15 seconds", size: 84) { player.skip(by: -15) }
+                    KidsRoundButton(symbol: "gobackward.15", label: "Back 15 seconds", size: sideSize) { player.skip(by: -15) }
                         .accessibilityIdentifier("kids.player.back")
                 } else {
-                    KidsRoundButton(symbol: "backward.fill", label: "Previous", size: 84) { player.previous() }
+                    KidsRoundButton(symbol: "backward.fill", label: "Previous", size: sideSize) { player.previous() }
                         .accessibilityIdentifier("kids.player.back")
                 }
-                KidsPlayPause(size: 128)
+                KidsPlayPause(size: playSize)
                 if isStory {
-                    KidsRoundButton(symbol: "goforward.30", label: "Forward 30 seconds", size: 84) { player.skip(by: 30) }
+                    KidsRoundButton(symbol: "goforward.30", label: "Forward 30 seconds", size: sideSize) { player.skip(by: 30) }
                 } else {
-                    KidsRoundButton(symbol: "forward.fill", label: "Next", size: 84) { player.next() }
+                    KidsRoundButton(symbol: "forward.fill", label: "Next", size: sideSize) { player.next() }
                 }
             }
             if let sleep = sleepLine(player) {

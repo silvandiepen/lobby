@@ -283,7 +283,7 @@ private struct TVKidsPage: View {
     private func rows(_ library: KidsLibrary) -> [Row] {
         guard section == .home, categoryID == nil, !library.banner.isEmpty else { return [] }
         return [
-            Row(id: "new", title: "New", items: library.new.count >= BrowseBuilder.least ? library.new : []),
+            Row(id: "new", title: "New", items: library.new.count >= BrowseBuilder.least ? Array(library.new.prefix(KidsOverview.rowLength)) : []),
             Row(id: "favourites", title: "Favourites", items: library.favourites),
         ].filter { !$0.items.isEmpty }
     }

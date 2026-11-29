@@ -452,9 +452,16 @@ describe("audio beside films", () => {
     );
     expect(config.roots.map((one) => one.path)).toEqual([films]);
     expect(config.music.roots).toEqual([
-      { path: f.music, name: "Music", hint: "music" },
-      { path: f.books, name: "Stories", hint: "audiobooks" },
+      { path: f.music, name: "Music", hint: "music", kids: false },
+      { path: f.books, name: "Stories", hint: "audiobooks", kids: false },
     ]);
+    const marked = loadConfig(
+      write([
+        { path: f.music, hint: "music", group: "Kids" },
+        { path: f.books, name: "Stories", hint: "audiobooks", group: "Big people" },
+      ]),
+    );
+    expect(marked.music.roots.map((one) => one.kids)).toEqual([true, false]);
     expect(() => loadConfig(write([{ path: f.music, hint: "songs" }]))).toThrow(/audiobooks/);
     expect(() =>
       loadConfig(

@@ -13,6 +13,7 @@ struct MusicSectionView: View {
         case .albums: MusicAlbumsView()
         case .songs: MusicSongsView()
         case .books: MusicBooksView()
+        case .kids: MusicKidsView()
         case .playlists: MusicPlaylistsView()
         case .favourites: MusicFavouritesView()
         }
@@ -77,6 +78,18 @@ struct MusicHomeView: View {
                             ForEach(added) { albumLink($0, width: width) }
                         }
                     }
+                    if catalogue.hasKidsMusic {
+                        Shelf(title: "For Kids", seeAll: .music(.kids)) {
+                            ForEach(catalogue.kidsAlbums.prefix(12)) { albumLink($0, width: width) }
+                            ForEach(catalogue.kidsBooks.prefix(12)) { book in
+                                NavigationLink(value: Route.musicBook(book.id)) {
+                                    MusicTile(book: book, width: width, music: music)
+                                }
+                                .buttonStyle(.lobbyTile(opens: Route.musicBook(book.id)))
+                            }
+                        }
+                        .accessibilityIdentifier("music.kids.shelf")
+                    }
                     Shelf(title: "Albums", seeAll: .music(.albums)) {
                         ForEach(catalogue.sortedAlbums.prefix(20)) { albumLink($0, width: width) }
                     }
@@ -133,10 +146,11 @@ struct MusicHomeView: View {
     /// The other places, as pills: on a phone there is no sidebar to hold them.
     @ViewBuilder
     private var places: some View {
+        let catalogue = app.music.catalogue
         if sizeClass == .compact {
             ScrollView(.horizontal) {
                 HStack(spacing: AppTheme.Space.s) {
-                    ForEach(MusicSection.allCases.filter { $0 != .home }, id: \.self) { section in
+                    ForEach(MusicSection.shown(in: catalogue).filter { $0 != .home }, id: \.self) { section in
                         NavigationLink(value: Route.music(section)) {
                             Label(section.title, systemImage: section.symbol)
                                 .font(.subheadline.weight(.medium))
@@ -291,6 +305,73 @@ struct MusicBooksView: View {
     }
 }
 
+/// What is from the folders marked for the children: their albums and stories as covers, and
+/// their songs to play. The same as the rest of Music, kept together for a grown-up who is
+/// choosing for a child (docs/kids.md, "Music for the children").
+struct MusicKidsView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        let catalogue = app.music.catalogue
+        let albums = catalogue.kidsAlbums
+        let books = catalogue.kidsBooks
+        let songs = catalogue.kidsSongs
+        ScrollView {
+            if songs.isEmpty, albums.isEmpty, books.isEmpty {
+                MusicEmpty().padding(.top, 80)
+            } else {
+                VStack(alignment: .leading, spacing: AppTheme.Space.m) {
+                    if !songs.isEmpty {
+                        PlayButtons(
+                            playTitle: "Play Songs", play: { app.music.play(songs) },
+                            shuffle: { app.music.play(songs, shuffled: true) }
+                        )
+                        .padding(.horizontal, TileMetrics.margin(sizeClass))
+                        .padding(.top, AppTheme.Space.m)
+                    }
+                    if !albums.isEmpty {
+                        heading("Albums")
+                        CoverGrid { width in
+                            ForEach(albums) { album in
+                                NavigationLink(value: Route.musicAlbum(album.id)) {
+                                    MusicTile(album: album, width: width, music: app.music)
+                                }
+                                .buttonStyle(.lobbyTile(opens: Route.musicAlbum(album.id)))
+                                .contextMenu { MusicCollectionMenu(album: album) }
+                                .accessibilityIdentifier("music.album.\(album.title)")
+                            }
+                        }
+                    }
+                    if !books.isEmpty {
+                        heading("Stories")
+                        CoverGrid { width in
+                            ForEach(books) { book in
+                                NavigationLink(value: Route.musicBook(book.id)) {
+                                    MusicTile(book: book, width: width, music: app.music)
+                                }
+                                .buttonStyle(.lobbyTile(opens: Route.musicBook(book.id)))
+                                .accessibilityIdentifier("music.book.\(book.title)")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .lobbyPage()
+        .navigationTitle("For Kids")
+        .accessibilityIdentifier("music.kids")
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(.title3.weight(.semibold))
+            .padding(.horizontal, TileMetrics.margin(sizeClass))
+            .padding(.top, AppTheme.Space.s)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// The viewer's playlists, and a new one.
 struct MusicPlaylistsView: View {
     @Environment(AppModel.self) private var app
@@ -438,13 +519,14 @@ struct MusicFavouritesView: View {
 /// Play and Shuffle, side by side, as every collection starts.
 struct PlayButtons: View {
     var playTitle = "Play"
+    var playSymbol = AppSymbol.play
     let play: () -> Void
     var shuffle: (() -> Void)?
 
     var body: some View {
         HStack(spacing: AppTheme.Space.m) {
             Button(action: play) {
-                Label(playTitle, systemImage: AppSymbol.play)
+                Label(playTitle, systemImage: playSymbol)
             }
             .buttonStyle(ProminentButtonStyle())
             .accessibilityIdentifier("music.play")

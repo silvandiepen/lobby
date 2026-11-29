@@ -795,7 +795,7 @@ interface KidsNow {
 
 A device bound to a kids viewer speaks for it; a grown-up's device in kids mode names the viewer (`profileId` in the query or body), which must be a kids viewer of its household.
 
-- `GET /v1/me/kids` → `{ profileId, now: KidsNow, plan: KidsPlan, timeZone, request: Request | null, askNames: string[], musicLibraries: [{ id, name, hint }], signed: { payload, signature }, publicKey, serverTime }`. `askNames`: who the asking screen names ("Asking Mum and Dad…"). `request` is this device's latest question. `lock: LockWish` is whether this device locks itself to Lobby while the child is in front. `signed.payload` is base64url JSON `{ v: 1, profileId, deviceId, issuedAt, validUntil, timeZone, plan, override, grants, screenTime: { day, seconds }, lock: boolean }`, valid for seven days; `signature` is Ed25519 over the payload's bytes, base64url; `publicKey` the raw 32-byte key, base64url, the same every time: the app pins it.
+- `GET /v1/me/kids` → `{ profileId, now: KidsNow, plan: KidsPlan, timeZone, request: Request | null, askNames: string[], musicLibraries: [{ id, name, hint, kids: boolean }], signed: { payload, signature }, publicKey, serverTime }`. `askNames`: who the asking screen names ("Asking Mum and Dad…"). `request` is this device's latest question. `lock: LockWish` is whether this device locks itself to Lobby while the child is in front. `signed.payload` is base64url JSON `{ v: 1, profileId, deviceId, issuedAt, validUntil, timeZone, plan, override, grants, screenTime: { day, seconds }, lock: boolean }`, valid for seven days; `signature` is Ed25519 over the payload's bytes, base64url; `publicKey` the raw 32-byte key, base64url, the same every time: the app pins it.
 - `PUT /v1/me/kids/place` `{ "state": "inside", "placeId": "school" }` or `{ "state": "outside" }` or `{ "state": "unknown" }` → `{ now }`. Nothing else is taken: any other field (coordinates above all) is `400`. Kept in memory, only the last one per device.
 - `PUT /v1/me/kids/lock` `{ "status": "ready" | "notSetUp" | "unsupported", "locked": boolean }` → `{ lock: LockWish }`. What the device says of Lock to Lobby (D-070): whether Screen Time allows Lobby there (`unsupported`: a Mac or Apple TV), and whether it shields the other apps now. Kept per child and device in the catalogue, for the grown-ups. Allowed in every mode.
 - `POST /v1/me/kids/screen-time` `{ "day": "2026-11-24", "seconds": 1800 }` → `204`. What the device counted offline; the larger of the two counts holds.
@@ -2453,6 +2453,8 @@ interface Album {
   coverId: string | null;
   mbid: string | null;
   addedAt: number;
+  /** From a folder marked for the children, with every song (D-073). False from a server from before it. */
+  kids: boolean;
 }
 
 interface Track {
@@ -2480,6 +2482,8 @@ interface Track {
   mbid: string | null;
   addedAt: number;
   available: boolean;
+  /** From a folder marked for the children (D-073). */
+  kids: boolean;
   file: {
     /** Changes when the file's bytes change. A download made from another revision is stale. */
     revision: string;
@@ -2513,12 +2517,16 @@ interface Book {
   durationMs: number;
   coverId: string | null;
   addedAt: number;
+  /** From a folder marked for the children (D-073). */
+  kids: boolean;
   /** The files in order; `startMs` is on the book's own line of time. */
   parts: { trackId: string; startMs: number; durationMs: number | null }[];
   /** On the same line of time. Without chapters in the files, one per file; empty for a single file without any. */
   chapters: { title: string | null; startMs: number; endMs: number; trackId: string; trackStartMs: number }[];
 }
 ```
+
+`kids` follows the settings: a folder whose `group` is a Kids group (a name containing "kid" or "kinder") is for the children, and when a manager marks or unmarks one, the apps get its albums, songs and stories again with the new value. An album or book is for the children only when every one of its songs is.
 
 Order tracks of an album by `disc` (null is 1), then `track` (null last). An album of one track, or an artist with one, is ordinary.
 

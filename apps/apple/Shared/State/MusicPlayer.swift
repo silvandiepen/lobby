@@ -115,6 +115,12 @@ final class MusicPlayer {
 
     var currentTrack: MusicTrack? { queue.current.flatMap { music.track($0.trackID) } }
 
+    /// Something of this album is the song that plays or waits.
+    func isCurrent(album id: String) -> Bool { book == nil && currentTrack?.albumId == id }
+
+    /// This story is the one that plays or waits.
+    func isCurrent(book other: MusicBook) -> Bool { book?.id == other.id && isActive }
+
     /// The cover of what plays.
     var currentCoverID: String? { currentTrack.flatMap { music.wholeCatalogue.coverID(of: $0) } }
 

@@ -150,8 +150,8 @@ Rules:
 
 Turning on **Kids Viewer** starts the viewer with every group whose name contains "kid" allowed,
 when there is one, and nothing else (`KidsSetup.defaultLimits` in
-`Shared/State/KidsPlanEditor.swift`). Music starts with all music libraries (`musicSourceIds` is
-null) and music on. A manager narrows both from there.
+`Shared/State/KidsPlanEditor.swift`). Music starts with the music libraries marked for the children, or all of them when none is
+(`musicSourceIds` is null, D-073) and music on. A manager narrows both from there.
 
 ### Fail closed when categories change
 
@@ -349,23 +349,42 @@ household's audiobooks are **Stories** in the apps (D-067).
 - **Where a child finds them.** While the mode allows listening, the kids bar has **Stories**
   (headphones) after Home, on iPhone, iPad and Mac, and a **Stories** place in the TV's sidebar. In
   **Only listening** that page is all the kids screens are: "Time to listen", with the child's
-  picture (and so the way out) at the top; on the TV the child's own page and Stories. Kids Home shows **Keep
-  listening** too. "There is nothing to listen to yet." when there is nothing.
-- **The page:** Keep listening (the stories begun, a tap goes on at once), the stories as big
-  covers with their names and how far the child is, then Music, whose albums play at once
-  (`KidsStoriesViews.swift`, `tvOS/Views/TVStoriesViews.swift`).
+  picture at the top. On Apple TV, use the child's own page or Stories.
+- **Kids Home on iPhone, iPad and Mac** has New, Stories and Albums. New can mix newly added
+  films, series, stories and albums the child may access. **See all** opens the full listing for a
+  row, including New whenever more entries are available. Apple TV keeps its existing Home and
+  Stories layout.
+- **The listening page** starts with Keep listening, which resumes stories already begun. On
+  iPhone, iPad and Mac, New follows when there is newly added audio. Then come Stories, with
+  covers and listening progress, and Music, whose albums play at once. Apple TV keeps the
+  Stories page without the New audio row. "There is nothing to listen to yet." appears when
+  there is nothing available.
 - **A story's page:** the cover large, the title, who reads it and how long it is, how much is
-  left, one **Play**, **Resume** or **Play again**, **Say it**, and **Watch the film** when the
+  left, one **Play**, **Resume** or **Play again**, **Pause** while it is playing on iPhone, iPad or Mac, **Say it**, and **Watch the film** when the
   library has a film of the same name that the child may see and the screens show films now. A
   film's page has **Listen to the story** the other way, while the child may listen.
-- **The player** opens over everything when something starts: the cover, the title, "Read by …", a
-  thick bar of how far, back 15 seconds, a big play and pause, forward 30 seconds (previous and
-  next for music), and the moon: stop **when the story ends**, **in 15 minutes**, **in 30 minutes**,
-  or **keep playing**. No scrubber, speed or queue to touch by mistake. While something plays, a
-  bar over the kids tabs shows it, with play and pause.
+- **The player.** On iPhone, iPad and Mac, listening starts on the current page. The listening bar
+  shows what is playing and offers Play or Pause. Tap the bar to open the full player, including
+  its sleep timer. On Apple TV the full player opens as soon as listening starts. It shows the
+  cover, the title, "Read by …", how far the child has listened, and controls for play, pause, back
+  15 seconds and forward 30 seconds (previous and next for music). Use the moon to stop **when the
+  story ends**, **in 15 minutes**, **in 30 minutes**, or **keep playing**.
 - **The child's own place in each story** is kept, as a grown-up's is (`/v1/music/profiles/{id}/
   progress` of the child's own viewer), so it resumes on every device.
-- `musicSourceIds` is checked when a song plays; the listing itself is the household's.
+- **Which music a child hears** (D-073). A music or audiobook folder can be marked **For the
+  Children** (its `group` is Kids, as for films). A child whose `musicSourceIds` is null hears
+  **only the marked folders** when the household has any, and everything when it has none. A
+  grown-up's own choice of libraries always wins. The apps show a child only that music, and
+  the server answers `404` for a song of any other folder (when it plays and when it is asked for).
+  Offline, the app uses the music restriction saved with the last accepted kids plan. If an older
+  cached plan has no saved restriction, the app only shows music marked for children until it syncs.
+  The grown-up Music has a **For Kids** place with the albums, songs and stories of those folders.
+- A child's device gets the same music from the server as it may play: `GET /v1/music/library`
+  (its pages and its cursor, which starts over when the set of folders changes), the artist,
+  album and book pages (their song lists too) and the covers show only what is in the folders
+  the child hears, and the other ids answer `404`, like the songs. A device that is not bound
+  to a child (a grown-up's phone showing a kids viewer) is sent everything, and the app narrows
+  it to the marked folders.
 - A guest household with a part of the library has no music at all, kids included (D-052): no part
   of the library says what music is in it.
 - Limits per album, story or artist: **not built** (a card of its own).

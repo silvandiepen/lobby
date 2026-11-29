@@ -46,15 +46,12 @@ struct KidsSectionView: View {
                 }
                 if !cards.isEmpty { continuing(cards, room: room) }
                 if section == .home {
-                    let begun = app.continueListening
+                    let begun = app.kidsContinueListening
                     if !begun.isEmpty { KidsKeepListeningRow(books: begun, room: room, isWide: isWide) }
+                    overview(library)
                 }
                 KidsCategories(categories: categories(library), isWide: isWide)
                 if section == .home, hasRows(library) {
-                    if library.new.count >= BrowseBuilder.least {
-                        KidsRow(title: "New", items: library.new, width: isWide ? 210 : 172)
-                            .leads(lead, library.new.first.flatMap { $0.artwork.poster ?? $0.artwork.backdrop }, at: 3)
-                    }
                     if !library.favourites.isEmpty {
                         KidsRow(title: "Favourites", items: library.favourites, width: isWide ? 210 : 172)
                             .leads(lead, library.favourites.first.flatMap { $0.artwork.poster ?? $0.artwork.backdrop }, at: 4)
@@ -79,6 +76,32 @@ struct KidsSectionView: View {
         .staggersArrival()
         .animation(motion.animation(.list), value: cards.map(\.id))
         .refreshable { await app.refresh() }
+    }
+
+    /// New, Stories and Albums, as the grown-ups' Home has its shelves: what the child may see,
+    /// from the film library and the music the server filtered for them. Stories and Albums
+    /// always have "See all"; New has it when there is more than the row shows.
+    @ViewBuilder
+    private func overview(_ library: KidsLibrary) -> some View {
+        let width: CGFloat = isWide ? 210 : 172
+        let new = app.kidsEntries(of: .new)
+        if new.count >= BrowseBuilder.least {
+            KidsTileRow(
+                title: "New", entries: Array(new.prefix(KidsOverview.rowLength)), width: width, listing: .new,
+                showsSeeAll: new.count > KidsOverview.rowLength)
+        }
+        let stories = app.kidsEntries(of: .stories)
+        if !stories.isEmpty {
+            KidsTileRow(
+                title: "Stories", entries: Array(stories.prefix(KidsOverview.rowLength)), width: width, listing: .stories,
+                showsSeeAll: true)
+        }
+        let albums = app.kidsEntries(of: .albums)
+        if !albums.isEmpty {
+            KidsTileRow(
+                title: "Albums", entries: Array(albums.prefix(KidsOverview.rowLength)), width: width, listing: .albums,
+                showsSeeAll: true)
+        }
     }
 
     /// Who this is, quietly: the picture, and on Home the name beside it.
@@ -348,13 +371,15 @@ private struct KidsContinueCard: View {
 /// White, with a play sign.
 struct KidsPlayCircle: View {
     var size: CGFloat
+    /// The sound of it plays now: the circle pauses it.
+    var isPlaying = false
 
     var body: some View {
-        Image(systemName: AppSymbol.play)
+        Image(systemName: isPlaying ? "pause.fill" : AppSymbol.play)
             .font(.system(size: size * 0.38, weight: .bold))
             .foregroundStyle(KidsTheme.onPlay)
             // A triangle's middle is left of its box's.
-            .offset(x: size * 0.04)
+            .offset(x: isPlaying ? 0 : size * 0.04)
             .frame(width: size, height: size)
             .background(KidsTheme.play, in: Circle())
             .accessibilityHidden(true)

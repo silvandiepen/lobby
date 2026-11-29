@@ -42,37 +42,62 @@ struct NowPlayingView: View {
         .accessibilityIdentifier("music.player")
     }
 
+    /// The cover (or the queue) takes what the controls leave: the controls are never in a
+    /// scroll view, below the picture. Side by side when the window is wider than tall, as a
+    /// phone on its side is.
     @ViewBuilder
     private func content(_ player: MusicPlayer, _ track: MusicTrack) -> some View {
-        let wide = sizeClass == .regular
         GeometryReader { proxy in
-            let coverSize = min(proxy.size.width - 2 * AppTheme.Space.xl, wide ? 380 : 340, proxy.size.height * 0.42)
-            ScrollView {
-                VStack(spacing: AppTheme.Space.l) {
-                    if showsQueue {
-                        queue(player)
-                            .transition(.opacity)
-                    } else {
-                        MusicCover(coverID: player.currentCoverID, size: max(160, coverSize), radius: AppTheme.Radius.card)
-                            .scaleEffect(player.isPlaying || !motion.moves ? 1 : 0.88)
-                            .shadow(color: .black.opacity(0.35), radius: 24, y: 14)
-                            .animation(motion.animation(.open), value: player.isPlaying)
-                            .padding(.top, AppTheme.Space.l)
-                            .transition(.opacity)
-                    }
-                    titles(player, track)
-                    scrubber(player)
-                    transport(player)
-                    extras(player)
+            let sideBySide = proxy.size.width > proxy.size.height * 1.15
+            let controls = VStack(spacing: AppTheme.Space.m) {
+                titles(player, track)
+                scrubber(player)
+                transport(player)
+                extras(player)
+            }
+            .frame(maxWidth: 520)
+            if sideBySide {
+                HStack(alignment: .center, spacing: AppTheme.Space.xl) {
+                    art(player)
+                        .frame(maxWidth: proxy.size.width * 0.42)
+                    controls
+                        .frame(maxHeight: .infinity)
                 }
                 .padding(.horizontal, AppTheme.Space.xl)
-                .padding(.bottom, AppTheme.Space.xl)
-                .frame(maxWidth: 520)
+                .padding(.bottom, AppTheme.Space.m)
+            } else {
+                VStack(spacing: AppTheme.Space.m) {
+                    art(player)
+                    controls
+                }
+                .padding(.horizontal, AppTheme.Space.xl)
+                .padding(.bottom, AppTheme.Space.l)
                 .frame(maxWidth: .infinity)
             }
-            .scrollIndicators(.never)
         }
         .animation(motion.animation(.section), value: showsQueue)
+    }
+
+    /// The cover, as large as the room is (at most 380 points, gone when there is none), or the
+    /// queue or chapters in its place.
+    private func art(_ player: MusicPlayer) -> some View {
+        GeometryReader { room in
+            if showsQueue {
+                ScrollView { queue(player) }
+                    .scrollIndicators(.never)
+                    .transition(.opacity)
+            } else {
+                let size = min(room.size.width, room.size.height - AppTheme.Space.m, 380)
+                if size >= 96 {
+                    MusicCover(coverID: player.currentCoverID, size: size, radius: AppTheme.Radius.card)
+                        .scaleEffect(player.isPlaying || !motion.moves ? 1 : 0.88)
+                        .shadow(color: .black.opacity(0.35), radius: 24, y: 14)
+                        .animation(motion.animation(.open), value: player.isPlaying)
+                        .frame(width: room.size.width, height: room.size.height)
+                        .transition(.opacity)
+                }
+            }
+        }
     }
 
     private func titles(_ player: MusicPlayer, _ track: MusicTrack) -> some View {
@@ -288,7 +313,7 @@ struct NowPlayingView: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
-                    .frame(height: 300)
+                    .frame(minHeight: 300)
                     #if os(iOS)
                     .environment(\.editMode, .constant(.active))
                     #endif
