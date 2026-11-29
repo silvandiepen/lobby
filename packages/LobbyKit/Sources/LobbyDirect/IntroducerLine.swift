@@ -51,6 +51,7 @@ final class IntroducerLine: Sendable {
         }
         guard case .string(let text) = message, let read = try? JSONDecoder().decode(Message.self, from: Data(text.utf8))
         else { throw DirectError.notFromTheBox }
+        if read.t == "late" { throw DirectError.noAnswer }
         return read
     }
 

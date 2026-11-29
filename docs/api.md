@@ -430,7 +430,7 @@ A WebSocket at `<introducer>/v1/box/<boxId>`, without an `Origin`. Text messages
 3. ← `{ "t": "ready", "session": "…" }`
 4. → and ← `{ "t": "msg", "p": "<envelope>" }`
 
-Refused before the socket opens: `404` (no such box, or a page), `429` (too often), `503` (the day's limit). Closed with: `4001` not let in: a manager has to allow this device, or it was removed; `4404` the box is not there; `4008` too late (10 s to sign in, 2 min in all); `4003` not a message, or over 16,384 characters of envelope; `4029` too much; `4030` the day's limit. After `4001` do not try again until the app was at home or a person asks; after the others wait 2 s, doubling to a minute, with some chance in it. Close the socket once the answer is there.
+Refused before the socket opens: `404` (no such box, or a page), `429` (too often), `503` (the day's limit). Closed with: `4001` not let in: a manager has to allow this device, or it was removed; `4404` the box is not there; `4008` too late (10 s to sign in, 2 min in all); `4003` not a message, or over 16,384 characters of envelope; `4029` too much; `4030` the day's limit. After `4001` do not try again until the app was at home or a person asks; after the others wait 2 s, doubling to a minute, with some chance in it. The introducer also sends `{"t":"late"}` just before an expiry close so clients can report the timeout without waiting for the WebSocket close handshake. Clients should stop waiting on receipt of this message. Close the socket once the answer is there.
 
 ### 3. The introduction, in envelopes — Built.
 

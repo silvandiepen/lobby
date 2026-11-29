@@ -287,7 +287,7 @@ export class Introducer {
       }
       const now = this.ground.now();
       if (this.isLate(state, now)) {
-        line.close(CLOSED.late, "late");
+        this.closeLate(line);
         return;
       }
       const minute = Math.floor(now / 60_000);
@@ -341,13 +341,19 @@ export class Introducer {
       for (const line of this.ground.lines()) {
         const state = line.state();
         if (!state || (state.kind === "box" && state.signedIn)) continue;
-        if (this.isLate(state, now)) line.close(CLOSED.late, "late");
+        if (this.isLate(state, now)) this.closeLate(line);
         else next = Math.min(next, this.dueAt(state));
       }
       // When the first of them is late, not a whole limit from now: that would let a line stay
       // up to twice as long as it may.
       if (next !== Infinity) await this.ground.wakeAt(next + 1);
     });
+  }
+
+  private closeLate(line: Line): void {
+    // WebSocket libraries may wait for TCP teardown before reporting the close code.
+    line.send(JSON.stringify({ t: "late" }));
+    line.close(CLOSED.late, "late");
   }
 
   /** Until when a line may stay as it is: a box that signed in has no limit. */

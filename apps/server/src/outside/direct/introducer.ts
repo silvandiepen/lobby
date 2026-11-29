@@ -189,6 +189,8 @@ export class IntroducerClient {
       const signed = keys.sign(`${INTRODUCER}|box|${keys.boxId}|${message["nonce"]}`);
       this.expect("it did not let this box in");
       this.send({ t: "auth", role: "box", key: b64(keys.boxPublic), signature: b64(signed) });
+    } else if (message["t"] === "late") {
+      this.lost("the line timed out");
     } else if (message["t"] === "ready" && !this.signedIn) {
       this.signedIn = true;
       const { rooms } = message;

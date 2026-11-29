@@ -649,6 +649,8 @@ Context: found while trying the App Review demo through the public introducer: s
 
 **Rejected:** one shared room per box, with every code's key tried on each message (the room is made from the code, so a device would have to know the box instead, and the apps would change); a new protocol version (what was added is ignored by what came before, both ways); making the room from the box as well as the code (the apps would change, and an invitation would no longer be just a code).
 
+**Expiry carries a message as well as close code 4008 (LOBBY-112).** The Worker sent the close frame at the ten-second sign-in deadline in workerd, but the client reported closure later after transport teardown. The deployed Worker also reproduced the delay. The introducer now sends a small expiry message before closing, so updated clients can stop waiting immediately. The close code remains a fallback for older introducers and clients.
+
 ## D-064 Push through a relay, so every server reaches the App Store apps
 
 Context: Apple takes pushes for the App Store apps only when they are signed with the APNs key of the team that publishes them, so a server with that key could reach them and no other could. The key is the publisher's and is not given out, so a Lobby Server someone runs at home cannot have it. The answer is a small relay run by the publisher, like the public introducer.
