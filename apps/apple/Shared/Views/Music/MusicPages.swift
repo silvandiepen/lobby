@@ -318,7 +318,7 @@ struct MusicKidsView: View {
         let books = catalogue.kidsBooks
         let songs = catalogue.kidsSongs
         ScrollView {
-            if albums.isEmpty, books.isEmpty {
+            if songs.isEmpty, albums.isEmpty, books.isEmpty {
                 MusicEmpty().padding(.top, 80)
             } else {
                 VStack(alignment: .leading, spacing: AppTheme.Space.m) {

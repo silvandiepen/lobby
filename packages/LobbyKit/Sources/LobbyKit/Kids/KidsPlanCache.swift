@@ -58,6 +58,8 @@ public struct KidsPlanCache: Codable, Hashable, Sendable {
     public var publicKey: String?
     public var profileID: String?
     public var deviceID: String?
+    /// The last music restriction received with an accepted plan. nil in older caches.
+    public var hearsOnlyKidsMusic: Bool?
     /// The server's time at the last sync, and the monotonic clock then.
     public var anchorServerMs: Int64 = 0
     public var anchorMonotonicMs: Double = 0
@@ -99,6 +101,7 @@ public struct KidsPlanCache: Codable, Hashable, Sendable {
         signed = me.signed
         profileID = copy.profileId
         self.deviceID = deviceID
+        hearsOnlyKidsMusic = KidsMusicLibrary.hearsOnlyKidsMusic(chosen: copy.plan.musicSourceIds, libraries: me.musicLibraries)
         anchorServerMs = max(me.serverTime, copy.issuedAt)
         anchorMonotonicMs = clock.monotonicMs
         bootSession = clock.bootSession

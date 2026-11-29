@@ -141,7 +141,7 @@ struct TVKidsStory: View {
     @FocusState private var playIsFocused: Bool
 
     var body: some View {
-        if let book = app.music.book(storyID) {
+        if let book = app.kidsMusic.books[storyID] {
             let place = app.storyPlace(book)
             HStack(alignment: .center, spacing: 100) {
                 MusicCoverTV(coverID: book.coverId, size: 600)

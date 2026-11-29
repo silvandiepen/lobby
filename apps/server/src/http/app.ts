@@ -175,6 +175,8 @@ export interface AppEnv {
     device: Device;
     /** What the device may see; null for a device without limits. */
     kids: KidsView | null;
+    /** The music folders a child hears; null for everything. */
+    musicSources: string[] | null;
   };
 }
 
