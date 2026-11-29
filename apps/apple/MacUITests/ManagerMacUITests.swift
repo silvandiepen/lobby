@@ -55,6 +55,46 @@ final class ManagerMacUITests: MacUITestCase {
         waitForGone(element("manage.viewer.Kid"), "The removed viewer")
     }
 
+    func testTheNewViewerSheetAndManagerSidebar() throws {
+        let servers = try TestServers.load()
+        launch()
+
+        waitFor(app.buttons["connect.enterAddress"], "Enter Address").click()
+        type(servers.fresh.url.absoluteString, into: waitFor(app.textFields["connect.address"], "The address field"))
+        app.buttons["connect.continue"].click()
+        waitFor(app.buttons["connect.setUp"], "Set Up This Server, on a new server").click()
+        try skipWithoutAKeychain(unless: "profile.none")
+
+        // The first viewer's sheet has usable margins and keyboard actions.
+        let addViewer = waitFor(app.buttons["profile.add"], "Add a viewer")
+        addViewer.click()
+        let name = waitFor(app.textFields["profile.name"], "The name field")
+        let add = waitFor(app.buttons["profile.save"], "Add")
+        XCTAssertFalse(add.isEnabled)
+        let sheet = app.sheets.firstMatch
+        XCTAssertGreaterThan(name.frame.minX - sheet.frame.minX, 20)
+        XCTAssertGreaterThan(sheet.frame.maxX - name.frame.maxX, 20)
+        let viewerAttachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        viewerAttachment.name = "mac-new-viewer"
+        viewerAttachment.lifetime = .keepAlways
+        self.add(viewerAttachment)
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        waitForGone(name, "The cancelled viewer sheet")
+        addViewer.click()
+        type("Tester", into: waitFor(name, "The name field"))
+        XCTAssertTrue(add.isEnabled)
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        waitFor(app.buttons["profile.Tester"], "The new viewer").click()
+
+        // The manager's page is visible at the default sidebar width.
+        let devices = waitFor(element("sidebar.Devices and Viewers"), "The manager's page in the sidebar")
+        XCTAssertTrue(devices.isHittable)
+        let sidebarAttachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        sidebarAttachment.name = "mac-sidebar-devices"
+        sidebarAttachment.lifetime = .keepAlways
+        self.add(sidebarAttachment)
+    }
+
     /// A Mac paired as a viewer browses and plays, and has none of the manager's tools.
     func testAViewerMacBrowsesPlaysAndHasNoManagerTools() async throws {
         let servers = try TestServers.load()
