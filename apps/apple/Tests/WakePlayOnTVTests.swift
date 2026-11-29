@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import Foundation
 import LobbyKit
+import Observation
 import Testing
 
 @testable import Lobby
@@ -31,10 +32,18 @@ import Testing
         #expect(!app.awaitsRemotePlay)
     }
 
-    @Test func theWaitingEndsOnItsOwnWithoutThePlayAndThePickerShows() async throws {
+    @Test(.timeLimit(.minutes(1))) func theWaitingEndsOnItsOwnWithoutThePlayAndThePickerShows() async throws {
         let app = try await test.launchPaired()
         app.heardOfRemotePlay(waiting: true, for: .milliseconds(20))
-        try await Task.sleep(for: .milliseconds(200))
+        let ended = AsyncStream<Void> { updates in
+            withObservationTracking {
+                _ = app.awaitsRemotePlay
+            } onChange: {
+                updates.yield(())
+                updates.finish()
+            }
+        }
+        for await _ in ended { break }
         #expect(!app.awaitsRemotePlay)
         #expect(app.phase == .chooseProfile)
     }
