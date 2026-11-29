@@ -65,7 +65,7 @@ struct TVRootView: View {
         .task { await app.watchNetwork() }
         .task { await app.watchRoad() }
         .task { await app.watchServer() }
-        .task { await app.remote.run() }
+        .onAppear { app.startLiveChannel() }
         .overlay(alignment: .topTrailing) {
             // Over the library; the player shows its own.
             if onScreen == nil { RemoteToastView() }

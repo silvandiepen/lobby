@@ -8,7 +8,7 @@ final class KidsUITests: LobbyUITestCase {
     private static let child = "Child"
 
     /// Adds a kids viewer and opens the app as them. The viewer goes again after the test.
-    private func openAsKid(_ kids: [String: [String]]) async throws -> TestServers {
+    private func openAsKid(_ kids: [String: [String]], bound: Bool = false) async throws -> TestServers {
         let servers = try TestServers.load()
         let manager = ManagerAPI(server: servers.paired)
         try await manager.removeOtherDevices()
@@ -23,7 +23,14 @@ final class KidsUITests: LobbyUITestCase {
         }
         launch()
         try await pair(with: servers)
-        waitFor(app.buttons["profile.\(Self.child)"], "The viewer picker").tap()
+        let profile = waitFor(app.buttons["profile.\(Self.child)"], "The viewer picker")
+        if bound {
+            try await manager.bindOtherDevices(toViewer: Self.child)
+            app.terminate()
+            launch(clean: false)
+        } else {
+            profile.tap()
+        }
         waitFor(app.buttons["kids.tab.home"], "The kids screens")
         return servers
     }
@@ -77,6 +84,24 @@ final class KidsUITests: LobbyUITestCase {
         app.buttons["kids.tab.onHere"].tap()
         expectHeading("On here")
         waitFor(element("kids.nothing"), "Nothing on here yet")
+    }
+
+    func testAModeChangeStopsFullscreenPlayback() async throws {
+        let servers = try await openAsKid(try await everything(), bound: true)
+        app.buttons["kids.tab.movies"].tap()
+        waitFor(app.buttons["kids.poster.The Long Test"], "A film").tap()
+        waitFor(app.buttons["kids.play"], "Play").tap()
+
+        let deadline = Date().addingTimeInterval(25)
+        var position = 0
+        while position < 2, Date() < deadline {
+            position = playerElapsedSeconds() ?? position
+        }
+        guard position >= 2 else { return XCTFail("The film did not start.") }
+
+        try await ManagerAPI(server: servers.paired).turnOff(viewer: Self.child)
+        XCTAssertTrue(app.staticTexts["Lobby is resting"].waitForExistence(timeout: 15),
+                      "The live mode change should dismiss the full-screen player.")
     }
 
     func testOnlyWhatIsAllowedIsThereAlsoAfterARelaunch() async throws {
