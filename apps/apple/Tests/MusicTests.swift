@@ -56,8 +56,11 @@ import Testing
         #expect(MusicTime.short(187_000) == "3:07")
         #expect(MusicTime.clock(3_765) == "1:02:45")
         #expect(MusicTime.clock(.nan) == "0:00")
-        #expect(MusicTime.long(180_000) == "3 min")
-        #expect(MusicTime.long(11_100_000) == "3 h 5 min")
+        #expect(MusicTime.long(0) == "0 sec")
+        #expect(MusicTime.long(42_000) == "42 sec")
+        #expect(MusicTime.long(187_000) == "3 min 07 sec")
+        #expect(MusicTime.long(3_604_999) == "1 h 00 min 04 sec")
+        #expect(MusicTime.long(75_342_000) == "20 h 55 min 42 sec")
     }
 }
 
@@ -244,6 +247,13 @@ struct MusicRealServerTests {
         player.play(book: book)
         try await until("it resumes") { !player.isLoading && player.bookPositionMs != nil }
         #expect(abs((player.bookPositionMs ?? 0) - kept) < 2_000)
+
+        player.pause()
+        app.listen(to: book, fromBeginning: true)
+        try await until("it plays from the beginning") { player.isPlaying && !player.isLoading }
+        #expect(player.currentChapterIndex == 0)
+        #expect((player.bookPositionMs ?? -1) >= 0 && (player.bookPositionMs ?? 10_000) < 2_000)
+        #expect(!player.showsNowPlaying)
     }
 
     @Test func playingFromAPageStaysOnThePageAndOnlyTheMiniPlayerOpensTheFullOne() async throws {

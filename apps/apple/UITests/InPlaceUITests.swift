@@ -71,7 +71,10 @@ final class InPlaceUITests: LobbyUITestCase {
         try await pair(with: servers)
         waitFor(app.buttons["profile.Kids"], "The viewer picker").tap()
         waitFor(app.buttons["kids.tab.stories"], "The kids screens", timeout: 60).tap()
-        waitFor(element("kids.story.The Brave Little Teapot"), "A kids story", timeout: 30).tap()
+        let title = "The Lighthouse Keeper's Cat"
+        let stories = app.otherElements["kids.stories"].firstMatch
+        let story = stories.buttons["kids.story.\(title)"].firstMatch
+        waitFor(story, "A kids story", timeout: 90).tap()
         let play = waitFor(app.buttons["kids.story.play"], "The story's page")
         play.tap()
 
@@ -81,6 +84,13 @@ final class InPlaceUITests: LobbyUITestCase {
         let paused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH 'Pause'"), object: app.buttons["kids.story.play"])
         XCTAssertEqual(XCTWaiter().wait(for: [paused], timeout: 10), .completed, "Play turns to Pause.")
         try await shoot("kids-story-playing")
+
+        play.tap()
+        let playFromBeginning = waitFor(app.buttons["kids.story.playFromBeginning"], "Play beside Resume")
+        XCTAssertTrue(play.wait(for: \.label, toEqual: "Resume \(title)", timeout: 5))
+        playFromBeginning.tap()
+        XCTAssertTrue(play.wait(for: \.label, toEqual: "Pause \(title)", timeout: 5))
+        XCTAssertFalse(element("kids.player").exists)
 
         element("kids.nowPlaying").tap()
         waitFor(element("kids.player"), "The kids player, from the bar")

@@ -160,13 +160,20 @@ struct TVKidsStory: View {
                             .frame(maxWidth: 500)
                         Text("\(MusicTime.long(left)) left").font(.headline)
                     }
-                    Button {
-                        app.listen(to: book, opensPlayer: true)
-                    } label: {
-                        Label(place.label, systemImage: AppSymbol.play).frame(minWidth: 300)
+                    HStack(spacing: AppTheme.Space.m) {
+                        Button(place.label, systemImage: AppSymbol.play) {
+                            app.listen(to: book, opensPlayer: true)
+                        }
+                        .focused($playIsFocused)
+                        .accessibilityIdentifier("kids.story.play")
+                        if place.start == .resume {
+                            Button("Play", systemImage: AppSymbol.play) {
+                                app.listen(to: book, fromBeginning: true, opensPlayer: true)
+                            }
+                            .accessibilityHint("Starts from the beginning")
+                            .accessibilityIdentifier("kids.story.playFromBeginning")
+                        }
                     }
-                    .focused($playIsFocused)
-                    .accessibilityIdentifier("kids.story.play")
                     if let film = app.film(ofStory: book) {
                         NavigationLink(value: KidsRoute(itemID: film.id)) {
                             Label("Watch the film", systemImage: AppSymbol.movies).frame(minWidth: 300)
