@@ -383,7 +383,7 @@ export class PushService {
                 now: environment,
               });
             }
-            reply = again.status === 200 ? again : reply;
+            reply = again;
           }
           if (reply.status === 200) {
             sent += 1;

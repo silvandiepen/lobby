@@ -132,15 +132,16 @@ describe("push notifications", () => {
     expect(db.all("select * from push_token where device_id = ?", [phone.id])).toEqual([]);
   });
 
-  it("tries the other Apple host when a token is for the other environment, and corrects it", async () => {
+  it("tries the other Apple host when a token is for the other environment, and corrects it after a temporary failure", async () => {
     // A development-signed build that said "production": Apple's production host answers
     // BadDeviceToken, its sandbox takes the token.
     const sandboxReceived: string[] = [];
+    let sandboxStatus = 503;
     const sandbox = createServer((request, response) => {
       sandboxReceived.push(String(request.headers[":path"]));
       request.resume();
       request.on("end", () => {
-        response.writeHead(200);
+        response.writeHead(sandboxStatus);
         response.end();
       });
     });
@@ -163,9 +164,15 @@ describe("push notifications", () => {
       });
       const phone = devices.createLocalManager("Phone").device;
       push.setToken(phone.id, TOKEN, "production");
-      const sent = await push.toDevices([phone.id], { title: "t", body: "b", data: {} });
-      expect(sent).toBe(1);
-      expect(sandboxReceived).toEqual([`/3/device/${TOKEN}`]);
+      const message = { title: "t", body: "b", data: {} };
+      expect(await push.toDevices([phone.id], message)).toBe(0);
+      expect(db.all("select environment from push_token where device_id = ?", [phone.id])).toEqual([
+        { environment: "production" },
+      ]);
+
+      sandboxStatus = 200;
+      expect(await push.toDevices([phone.id], message)).toBe(1);
+      expect(sandboxReceived).toEqual([`/3/device/${TOKEN}`, `/3/device/${TOKEN}`]);
       // Kept, and now with the environment Apple took it for.
       expect(db.all("select environment from push_token where device_id = ?", [phone.id])).toEqual([
         { environment: "development" },
