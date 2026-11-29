@@ -184,6 +184,13 @@ import Testing
 
     // MARK: Kids
 
+    @Test func theKidsNewListingKeepsTitlesBeyondTheHomeRow() {
+        let films = (0..<20).map { film("f\($0)", daysAgo: Double($0), width: nil) }
+        let library = KidsLibrary(catalogue: Catalogue(items: films), progress: [:], context: context())
+        let listing = KidsOverview.new(titles: library.new, books: [], albums: [], now: now, limit: nil)
+        #expect(listing.map(\.id) == films.map { "title:\($0.id)" })
+    }
+
     @Test func aChildChoosesOnlyFromCategoriesWithinTheLimits() {
         let groups = CategoryGroups(groups: [
             CategoryGroup(id: "main", name: nil, entries: [
