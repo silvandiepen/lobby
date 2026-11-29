@@ -498,8 +498,9 @@ export class KidsControl {
         until: number;
         by: string;
         at: number;
+        lifts: number;
       }>(
-        "select id, mode, item_id, until, by, at from kids_grant where profile_id = ? and until > ? order by at",
+        "select id, mode, item_id, until, by, at, lifts from kids_grant where profile_id = ? and until > ? order by at",
         [profileId, this.now()],
       )
       .map((row) => ({
@@ -509,6 +510,7 @@ export class KidsControl {
         until: row.until,
         by: row.by,
         at: row.at,
+        lifts: row.lifts === 1,
       }));
   }
 
@@ -718,7 +720,11 @@ export class KidsControl {
       throw new ControlError("not_found", "not_found", "There is no such viewer.");
     }
     const state = this.state(profileId, deviceId, this.isAway(deviceId));
-    if (state.mode !== "ask") {
+    // Ask to open, and from rest: a child in Nothing asks to be let in too, whatever put it
+    // there, a grown-up's own override included, since the grown-up can still say no (D-075).
+    // A title is only asked in Ask first.
+    const restingAsk = kind === "open" && state.mode === "nothing";
+    if (state.mode !== "ask" && !restingAsk) {
       throw new ControlError("conflict", "not_asking", "Nothing needs asking now.");
     }
     if (kind === "title") {
@@ -820,6 +826,10 @@ export class KidsControl {
       throw new ControlError("invalid_request", "answer", "A title is answered with watch or no.");
     }
     const until = this.length(request.profileId, options.length, DEFAULT_ANSWER_MINUTES);
+    const resting =
+      request.kind === "open" &&
+      this.state(request.profileId, request.deviceId, this.isAway(request.deviceId)).mode ===
+        "nothing";
     const grant: Grant = {
       id: randomUUID(),
       mode: answer === "watch" ? "everything" : "listening",
@@ -827,11 +837,22 @@ export class KidsControl {
       until,
       by: by.id,
       at: now,
+      lifts: resting,
     };
     this.db.run(
-      `insert into kids_grant (id, profile_id, mode, item_id, until, by, at, request_id)
-       values (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [grant.id, request.profileId, grant.mode, grant.itemId, until, by.id, now, id],
+      `insert into kids_grant (id, profile_id, mode, item_id, until, by, at, request_id, lifts)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        grant.id,
+        request.profileId,
+        grant.mode,
+        grant.itemId,
+        until,
+        by.id,
+        now,
+        id,
+        resting ? 1 : 0,
+      ],
     );
     const closed = this.close(id, "allowed", {
       answer,

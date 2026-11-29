@@ -76,6 +76,52 @@ import Testing
                 == .asking(.noAnswer(retryAt: later)))
     }
 
+    @Test func asksFromRestAndFollowsTheQuestion() {
+        let date = Date(millisecondsSince1970: 60_000)
+        let screen = { (request: KidsRequest?, offline: Bool, retryAt: Date?, sending: Bool) in
+            KidsControlModel.screen(
+                for: Self.nothing, request: request, isOffline: offline, retryAt: retryAt, sendingFromRest: sending, at: date)
+        }
+        func resting(_ screen: KidsScreen) -> KidsResting? {
+            if case .resting(let info) = screen { return info }
+            return nil
+        }
+        // Resting with the button, nothing asked yet.
+        #expect(resting(screen(nil, false, nil, false))?.canAsk == true)
+        #expect(resting(screen(nil, false, nil, false))?.asked == nil)
+        // Offline nobody can be asked.
+        #expect(resting(screen(nil, true, nil, false))?.canAsk == false)
+        // On its way, and waiting: the same "Asking…" as Ask to open.
+        #expect(screen(nil, false, nil, true) == .asking(.sending))
+        #expect(screen(Self.request(.waiting), false, nil, false) == .asking(.waiting(Self.request(.waiting))))
+        // Not now: the resting page again, kind, with the button.
+        var declined = Self.request(.declined)
+        declined.answeredAt = 30_000
+        let notNow = screen(declined, false, nil, false)
+        #expect(resting(notNow)?.asked == .notNow)
+        #expect(resting(notNow)?.canAsk == true)
+        #expect(notNow.title == "Lobby is resting")
+        #expect(notNow.line(now: date) == "Not now. Maybe later!")
+        // An answer given long ago is forgotten.
+        declined.answeredAt = -(Int64(KidsControlModel.restAskMemory) * 1000) - 1
+        #expect(resting(screen(declined, false, nil, false))?.asked == nil)
+        // No answer in ten minutes, and too many questions.
+        var expired = Self.request(.expired)
+        expired.expiresAt = 50_000
+        #expect(resting(screen(expired, false, nil, false))?.asked == .noAnswer)
+        let later = date.addingTimeInterval(600)
+        #expect(resting(screen(nil, false, later, false))?.asked == .tooMany(later))
+        // Allowed: the server's mode takes over, so the resting page is no longer shown.
+        #expect(KidsControlModel.screen(for: Self.everything, request: Self.request(.allowed), isOffline: false, at: date) == .open)
+    }
+
+    @Test func asksFromRestAsAGrownUpIsNamed() {
+        #expect(KidsAskText.button(["Mum"]) == "Ask Mum")
+        #expect(KidsAskText.button(["Mum", "Dad"]) == "Ask Mum and Dad")
+        #expect(KidsAskText.button(["Mum", "Dad", "Gran"]) == "Ask Mum, Dad and Gran")
+        #expect(KidsAskText.button([]) == "Ask a grown-up")
+    }
+
     @Test func browsesAndListensWhenAskingPerTitle() {
         let screen = KidsControlModel.screen(for: Self.askPerTitle, request: nil, isOffline: false)
         #expect(screen == .askPerTitle)

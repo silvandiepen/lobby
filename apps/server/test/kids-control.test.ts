@@ -749,6 +749,142 @@ describe("Ask first", () => {
   });
 });
 
+describe("Asking from rest", () => {
+  const ask = async () =>
+    call<{ request: { id: string; state: string } }>(tablet.token, "POST", "/v1/me/kids/requests", {
+      kind: "open",
+    });
+  const answer = (id: string, body: object) =>
+    call(admin.token, "POST", `/v1/kids/requests/${id}/answer`, body);
+
+  it("asks from Nothing, and a Watch lifts the rest for its length", async () => {
+    await setPlan({ defaultMode: "nothing" });
+    expect(await reach()).toEqual({ library: 403, play: 403, music: 403 });
+    const asked = await ask();
+    expect(asked.status).toBe(201);
+    // The grown-ups hear of it, as for Ask to open.
+    const waiting = await call<{ requests: { id: string; kind: string }[] }>(
+      admin.token,
+      "GET",
+      "/v1/kids/requests",
+    );
+    expect(waiting.body.requests).toMatchObject([{ id: asked.body.request.id, kind: "open" }]);
+    expect((await answer(asked.body.request.id, { answer: "watch", minutes: 30 })).status).toBe(
+      200,
+    );
+    expect(await reach()).toEqual({ library: 200, play: 200, music: 200 });
+    clock.now += 29 * MINUTE;
+    expect((await reach()).library).toBe(200);
+    clock.now += 2 * MINUTE;
+    expect(await reach()).toEqual({ library: 403, play: 403, music: 403 });
+  });
+
+  it("lets Listen lift only the music, and falls back to an hour when nothing switches", async () => {
+    await setPlan({ defaultMode: "nothing" });
+    const { id } = (await ask()).body.request;
+    await answer(id, { answer: "listen" });
+    expect(await reach()).toEqual({ library: 403, play: 403, music: 200 });
+    clock.now += 59 * MINUTE;
+    expect((await reach()).music).toBe(200);
+    clock.now += 2 * MINUTE;
+    expect((await reach()).music).toBe(403);
+  });
+
+  it("keeps the rest on No, and on a question that expired", async () => {
+    await setPlan({ defaultMode: "nothing" });
+    const no = await ask();
+    const declined = await answer(no.body.request.id, { answer: "no" });
+    expect((declined.body as { request: { state: string } }).request.state).toBe("declined");
+    expect(await reach()).toEqual({ library: 403, play: 403, music: 403 });
+    const second = (await ask()).body.request.id;
+    clock.now += 10 * MINUTE;
+    const seen = await call<{ request: { state: string } }>(
+      tablet.token,
+      "GET",
+      `/v1/me/kids/requests/${second}`,
+    );
+    expect(seen.body.request.state).toBe("expired");
+    expect((await answer(second, { answer: "watch" })).status).toBe(409);
+    expect((await reach()).library).toBe(403);
+  });
+
+  it("is limited as asking to open is: one at a time, six an hour", async () => {
+    await setPlan({ defaultMode: "nothing" });
+    const first = (await ask()).body.request.id;
+    expect((await ask()).body.request.id).toBe(first);
+    await call(tablet.token, "DELETE", `/v1/me/kids/requests/${first}`);
+    for (let n = 1; n < REQUESTS_PER_HOUR; n += 1) {
+      const id = (await ask()).body.request.id;
+      await call(tablet.token, "DELETE", `/v1/me/kids/requests/${id}`);
+    }
+    expect((await ask()).status).toBe(429);
+    clock.now += 61 * MINUTE;
+    expect((await ask()).status).toBe(201);
+  });
+
+  it("asks while the screen time is up, and never for a title", async () => {
+    await setPlan({
+      screenTime: { weekdayMinutes: 1, weekendMinutes: null, whenOut: "nothing" },
+    });
+    clock.now += 61_000;
+    await call(tablet.token, "PUT", `/v1/profiles/${kid}/progress/${item("Balloon").id}`, {
+      opId: "a",
+      baseRevision: null,
+      positionMs: 0,
+      durationMs: 3_600_000,
+      completed: false,
+      updatedAt: clock.now,
+    });
+    clock.now += 61_000;
+    await call(tablet.token, "PUT", `/v1/profiles/${kid}/progress/${item("Balloon").id}`, {
+      opId: "b",
+      baseRevision: null,
+      positionMs: 61_000,
+      durationMs: 3_600_000,
+      completed: false,
+      updatedAt: clock.now,
+    });
+    expect((await reach()).library).toBe(403);
+    const asked = await ask();
+    expect(asked.status).toBe(201);
+    const title = await call(tablet.token, "POST", "/v1/me/kids/requests", {
+      kind: "title",
+      itemId: item("Balloon").id,
+    });
+    expect(title.status).toBe(409);
+  });
+
+  it("does not ask when nothing needs asking", async () => {
+    await setPlan({ defaultMode: "everything" });
+    expect((await ask()).status).toBe(409);
+  });
+
+  it("still asks under a grown-up's override of Nothing, which stays above an older answer", async () => {
+    await setPlan({ defaultMode: "everything" });
+    const set = (mode: string) =>
+      call(admin.token, "PUT", `/v1/profiles/${kid}/kids/override`, { mode, minutes: 120 });
+    await set("nothing");
+    expect((await reach()).library).toBe(403);
+    const { id } = (await ask()).body.request;
+    await answer(id, { answer: "watch", minutes: 30 });
+    expect((await reach()).library).toBe(200);
+    // The grown-up puts it to rest again after that: the override wins over the older answer.
+    clock.now += MINUTE;
+    await set("nothing");
+    expect((await reach()).library).toBe(403);
+  });
+
+  it("does not let an answer under Ask first lift a later Nothing", async () => {
+    clock.now = Date.parse("2026-11-24T18:00:00Z"); // 19:00
+    await setPlan({ defaultMode: "ask", blocks: [{ ...bedtime, mode: "nothing" }] });
+    const { id } = (await ask()).body.request;
+    await answer(id, { answer: "watch", minutes: 120 });
+    expect((await reach()).library).toBe(200);
+    clock.now = Date.parse("2026-11-24T18:45:00Z"); // 19:45, bedtime holds
+    expect((await reach()).library).toBe(403);
+  });
+});
+
 describe("the grown-ups' answers", () => {
   const ask = async () =>
     (await call<{ request: { id: string } }>(tablet.token, "POST", "/v1/me/kids/requests", {})).body

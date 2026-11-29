@@ -1612,6 +1612,15 @@ export const migrations: Migration[] = [
     `,
   },
   {
+    version: 32,
+    name: "kids ask from rest",
+    sql: `
+      -- An answer to a child that asked while Lobby was resting lifts the rest for its length
+      -- (D-075); one given under Ask first never does.
+      alter table kids_grant add column lifts integer not null default 0 check (lifts in (0, 1));
+    `,
+  },
+  {
     version: 33,
     name: "kids countdown",
     sql: `
