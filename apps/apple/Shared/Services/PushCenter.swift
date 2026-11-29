@@ -21,6 +21,10 @@ final class PushCenter: NSObject, UNUserNotificationCenterDelegate {
     nonisolated static let watch = "LOBBY_KIDS_WATCH"
     nonisolated static let listen = "LOBBY_KIDS_LISTEN"
     nonisolated static let no = "LOBBY_KIDS_NO"
+    nonisolated static let pairingCategory = "LOBBY_PAIRING_REQUEST"
+    nonisolated static let outsidePairingCategory = "LOBBY_OUTSIDE_PAIRING_REQUEST"
+    nonisolated static let acceptPairing = "LOBBY_PAIRING_ACCEPT"
+    nonisolated static let declinePairing = "LOBBY_PAIRING_DECLINE"
 
     /// The device token Apple handed over, once it did.
     var token: Data?
@@ -53,13 +57,29 @@ final class PushCenter: NSObject, UNUserNotificationCenterDelegate {
         return UNNotificationCategory(identifier: kidsCategory, actions: actions, intentIdentifiers: [])
     }
 
+    nonisolated static func pairingRequestCategory(outside: Bool = false) -> UNNotificationCategory {
+        let accept: UNNotificationAction = if outside {
+            UNTextInputNotificationAction(
+                identifier: acceptPairing, title: "Accept", options: [.authenticationRequired],
+                textInputButtonTitle: "Compare and Accept", textInputPlaceholder: "Six digits on the new device")
+        } else {
+            UNNotificationAction(identifier: acceptPairing, title: "Accept", options: [.authenticationRequired])
+        }
+        let decline = UNNotificationAction(identifier: declinePairing, title: "Decline", options: [.destructive])
+        return UNNotificationCategory(
+            identifier: outside ? outsidePairingCategory : pairingCategory,
+            actions: [accept, decline], intentIdentifiers: [])
+    }
+
     func start(servers: ServersModel) {
         self.servers = servers
         guard !started else { return }
         started = true
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        center.setNotificationCategories([Self.kidsQuestionCategory()])
+        center.setNotificationCategories([
+            Self.kidsQuestionCategory(), Self.pairingRequestCategory(), Self.pairingRequestCategory(outside: true),
+        ])
         Task {
             let allowed: Bool
             do {
@@ -112,12 +132,59 @@ final class PushCenter: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [requestID])
     }
 
+    private func decidePairing(
+        _ requestID: String, serverID: String, accepts: Bool, outside: Bool, comparison: String?
+    ) async -> Bool {
+        let problem: String
+        do {
+            guard let app = servers?.active, app.serverInfo?.id == serverID else {
+                throw LobbyError.unreachable(.cannotConnectToHost)
+            }
+            try await app.asManager { client in
+                if !outside {
+                    try await client.decidePairing(requestID: requestID, accepts: accepts)
+                } else if accepts {
+                    guard let comparison else { throw LobbyError.invalidRequest(message: "Enter the six digits.") }
+                    _ = try await client.approveOutside(id: requestID, comparison: comparison)
+                } else {
+                    try await client.refuseOutside(id: requestID)
+                }
+            }
+            return true
+        } catch let error as LobbyError where error.isUnreachable {
+            problem = "Lobby could not reach the server for this request. Open Lobby to try again."
+        } catch {
+            problem = "The server could not act on this request. Open Lobby to check which devices are waiting."
+        }
+        let content = UNMutableNotificationContent()
+        content.title = "Pairing request could not be answered"
+        content.body = problem
+        let notification = UNNotificationRequest(identifier: "pairing-problem-\(requestID)", content: content, trigger: nil)
+        try? await UNUserNotificationCenter.current().add(notification)
+        return false
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         let info = response.notification.request.content.userInfo["lobby"] as? [String: Any]
-        guard let requestID = info?["requestId"] as? String, let answer = Self.answer(for: response.actionIdentifier) else { return }
+        guard let requestID = info?["requestId"] as? String else { return }
         let serverID = info?["serverId"] as? String
+        let action = response.actionIdentifier
+        if info?["kind"] as? String == "pairing",
+           let serverID,
+           action == Self.acceptPairing || action == Self.declinePairing {
+            let outside = info?["outside"] as? Bool == true
+            let comparison = (response as? UNTextInputNotificationResponse)?.userText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if await decidePairing(
+                requestID, serverID: serverID, accepts: action == Self.acceptPairing,
+                outside: outside, comparison: comparison
+            ) {
+                center.removeDeliveredNotifications(withIdentifiers: [response.notification.request.identifier])
+            }
+            return
+        }
+        guard let answer = Self.answer(for: action) else { return }
         await MainActor.run { [weak self] in
             guard let app = self?.servers?.active else { return }
             // Only the server the question came from can take its answer.

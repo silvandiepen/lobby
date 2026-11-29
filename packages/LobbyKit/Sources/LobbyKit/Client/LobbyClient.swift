@@ -187,6 +187,15 @@ public struct LobbyClient: Sendable {
         return try await send("POST", ["pairing", "approve"], body: Body(requestId: requestID, role: role))
     }
 
+    /// Decide a home pairing notification. Accepted devices are always viewers.
+    public func decidePairing(requestID: String, accepts: Bool) async throws {
+        var request = request("POST", ["pairing", "requests", requestID, "decision"])
+        struct Body: Encodable { let decision: String }
+        request.httpBody = try LobbyJSON.encoder().encode(Body(decision: accepts ? "accept" : "decline"))
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        _ = try await perform(request)
+    }
+
     /// `GET /v1/devices`. Manager.
     public func devices() async throws -> DeviceList {
         try await get(["devices"])

@@ -577,6 +577,8 @@ describe("pairing from outside", () => {
   });
 
   it("is closed without a window, after it, and after a restart", async () => {
+    const announced: OutsidePairingRequest[] = [];
+    f.outside.pairing.onWaiting = (request) => announced.push(request);
     const none = shape(await f.ask("GET", "/"));
     expect(shape(await present(newCode()))).toEqual(none);
     expect(
@@ -597,7 +599,16 @@ describe("pairing from outside", () => {
         }),
       ),
     ).toEqual(none);
-    expect((await present(last)).status).toBe(201);
+    expect(announced).toEqual([]);
+    const opened = await present(last);
+    expect(opened.status).toBe(201);
+    expect(announced).toEqual([
+      expect.objectContaining({
+        id: opened.json<{ id: string }>().id,
+        outside: true,
+        state: "waiting",
+      }),
+    ]);
     // Nothing of it is in the database.
     f.db.run("pragma wal_checkpoint(truncate)");
     const { readFileSync } = await import("node:fs");

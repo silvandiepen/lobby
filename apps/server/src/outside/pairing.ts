@@ -124,6 +124,7 @@ export class OutsidePairing {
   /** Told of every code there is, so that it can be known by other roads, and when it is over. */
   onOpened: ((opening: Opening) => void) | null = null;
   onClosed: ((openingId: string) => void) | null = null;
+  onWaiting: ((request: OutsidePairingRequest) => void) | null = null;
   /** One per household: a new window replaces the one before, and whoever waited at it. */
   private readonly windows = new Map<string, Window>();
   private readonly requests = new Map<string, Request>();
@@ -390,6 +391,7 @@ export class OutsidePairing {
       opening: opening.id,
     };
     this.requests.set(request.id, request);
+    if (!request.invited) this.onWaiting?.(this.shown(request));
     return { id: request.id, pollSecret, comparison, expiresAt: request.expiresAt };
   }
 

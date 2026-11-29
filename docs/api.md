@@ -189,6 +189,10 @@ Response `200` `{ "deviceName": "Living room Apple TV", "platform": "tvos", "rol
 
 `404 not_found` for a code or id that matches no waiting request. `429 rate_limited` after five wrong codes in ten minutes.
 
+### `POST /v1/pairing/requests/{id}/decision` — Owner household manager.
+
+A home pairing notification carries the device's name, platform and comparison code, plus the server and request IDs for the app. It expires with the pairing request. Send `{"decision":"accept"}` or `{"decision":"decline"}`. A successful decision returns `204`. Accept always grants viewer access and still applies any requirement for a server admin's approval. Decline makes the new device's next authenticated collect return `410`. A request that no longer waits returns `404`. This endpoint is for home pairing, including when the manager reaches the home server through Tailscale. A waiting device that has used an outside pairing window sends a separate notification without the comparison digits. Its Accept action asks the manager to type the digits from the new device and calls the existing outside approve endpoint. Invitations keep their existing approval flow.
+
 ### `GET /v1/devices` — Manager. Built.
 
 `{ "devices": [Device], "currentDeviceId": "…" }`: the devices of the manager's own household.
