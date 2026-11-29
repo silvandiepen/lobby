@@ -72,8 +72,9 @@ final class InPlaceUITests: LobbyUITestCase {
         waitFor(app.buttons["profile.Kids"], "The viewer picker").tap()
         waitFor(app.buttons["kids.tab.stories"], "The kids screens", timeout: 60).tap()
         let title = "The Lighthouse Keeper's Cat"
-        let story = waitFor(app.buttons["kids.story.\(title)"], "A kids story", timeout: 90)
-        story.tap()
+        let stories = app.otherElements["kids.stories"].firstMatch
+        let story = stories.buttons["kids.story.\(title)"].firstMatch
+        waitFor(story, "A kids story", timeout: 90).tap()
         let play = waitFor(app.buttons["kids.story.play"], "The story's page")
         play.tap()
 
