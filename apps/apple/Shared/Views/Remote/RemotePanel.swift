@@ -324,6 +324,8 @@ struct PanelScrubber: View {
 /// not covered). It can fold into a narrow strip with the picture and play and pause.
 struct RemoteSidePanel: View {
     let device: ShownDevice
+    let playing: [ShownDevice]
+    @Binding var shownID: String?
 
     @Environment(AppModel.self) private var app
     @AppStorage("remotePanel.collapsed") private var isCollapsed = false
@@ -351,6 +353,9 @@ struct RemoteSidePanel: View {
                 Text("Now Playing")
                     .font(.headline)
                 Spacer()
+                if playing.count > 1 {
+                    RemoteDeviceMenu(playing: playing, shownID: $shownID)
+                }
                 Button {
                     isCollapsed = true
                 } label: {
@@ -366,6 +371,7 @@ struct RemoteSidePanel: View {
             .padding(.top, AppTheme.Space.m)
             ScrollView {
                 RemotePanelBody(device: device)
+                    .id(device.id)
                     .padding(AppTheme.Space.l)
             }
             .scrollIndicators(.hidden)
@@ -375,7 +381,6 @@ struct RemoteSidePanel: View {
     private var strip: some View {
         let state = device.player?.state
         let item = state?.itemId.flatMap { app.wholeCatalogue.item($0) }
-        let model = RemotePanelModel(device: device, positionMs: state.map { app.remote.positionMs(of: $0) } ?? 0)
         return VStack(spacing: AppTheme.Space.m) {
             Button {
                 isCollapsed = false
@@ -393,17 +398,7 @@ struct RemoteSidePanel: View {
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .accessibilityHidden(true)
             if device.controllable {
-                Button {
-                    Task { _ = await app.remote.send(model.isPlaying ? .pause : .resume, to: device.id) }
-                } label: {
-                    Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.lobbyIcon)
-                .disabled(!model.canPlayPause)
-                .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
-                .accessibilityIdentifier("nowPlaying.strip.playPause")
+                RemotePlayPause(device: device, identifier: "nowPlaying.strip.playPause")
             }
             Spacer(minLength: 0)
         }
