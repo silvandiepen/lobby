@@ -663,6 +663,10 @@ export function createApp(deps: AppDeps, entrance: "home" | "outside" = "home"):
             [itemId, JSON.stringify(state.titles)],
           ) !== undefined),
       lock: (profileId, deviceId) => control.lockWish(profileId, deviceId).wanted,
+      musicSelection: (profileId) => {
+        const chosen = control.plan(profileId).musicSourceIds;
+        return { chosen, allowed: musicSourcesFor(db, chosen) };
+      },
       kidsIds: () =>
         db
           .all<{ id: string }>(

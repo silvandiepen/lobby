@@ -157,6 +157,7 @@ final class KidsControlModel {
     private(set) var answered: [KidsRequest] = []
     /// The child's plan as the server last said it.
     private(set) var plan: KidsPlan?
+    private var planProfileID: String?
     /// Who is asked, by name.
     private(set) var askNames: [String] = []
     /// The household's music folders, with which are for the children.
@@ -174,6 +175,15 @@ final class KidsControlModel {
     var hearsOnlyKidsMusic: Bool {
         if isOffline || plan == nil { return cache.hearsOnlyKidsMusic ?? true }
         return KidsMusicLibrary.hearsOnlyKidsMusic(chosen: plan?.musicSourceIds, libraries: musicLibraries)
+    }
+
+    /// The current viewer's manual selection, or its signed copy when the server is out of reach.
+    func musicScope(for profileID: String) -> (chosen: [String]?, markedOnly: Bool)? {
+        if !isOffline, planProfileID == profileID, let plan {
+            return (plan.musicSourceIds, hearsOnlyKidsMusic)
+        }
+        guard cache.profileID == profileID, let copy = cache.copy else { return nil }
+        return (copy.plan.musicSourceIds, cache.hearsOnlyKidsMusic ?? true)
     }
 
     /// What the asking page says: "Asking Mum and Dad…".
@@ -266,6 +276,7 @@ final class KidsControlModel {
         isOffline = false
         now = me.now
         plan = me.plan
+        planProfileID = me.profileId
         askNames = me.askNames
         musicLibraries = me.musicLibraries
         if let request = me.request { self.request = request }
@@ -348,6 +359,8 @@ final class KidsControlModel {
     /// A viewer that is not a kids viewer any more, or a device that left the server.
     func reset() {
         now = nil
+        plan = nil
+        planProfileID = nil
         request = nil
         retryAt = nil
         isOffline = false

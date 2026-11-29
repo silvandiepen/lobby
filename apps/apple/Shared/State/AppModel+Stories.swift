@@ -42,6 +42,7 @@ extension AppModel {
     /// Plays a story in place, using the saved position by default.
     /// - Parameter opensPlayer: Open the full player at once, as a television does.
     func listen(to book: MusicBook, fromBeginning: Bool = false, opensPlayer: Bool = false) {
+        guard !isKidsMode || kidsMusic.books[book.id] != nil else { return }
         let player = music.player
         if !fromBeginning, player.book?.id == book.id {
             if !player.isPlaying { player.resume() }
@@ -53,12 +54,17 @@ extension AppModel {
 
     /// Plays an album from its start, in place (see `listen(to:opensPlayer:)`).
     func listen(to album: MusicAlbum, opensPlayer: Bool = false) {
-        music.play(album: album)
+        if isKidsMode {
+            music.play(kidsMusic.tracks(ofAlbum: album.id))
+        } else {
+            music.play(album: album)
+        }
         if opensPlayer { openPlayer() }
     }
 
     /// The button of a story's page: starts it, or pauses and resumes it while it is the one playing.
     func togglePlayback(of book: MusicBook) {
+        guard !isKidsMode || kidsMusic.books[book.id] != nil else { return }
         let player = music.player
         if player.isCurrent(book: book) {
             player.togglePlay()
@@ -73,7 +79,7 @@ extension AppModel {
         if player.isCurrent(album: album.id) {
             player.togglePlay()
         } else {
-            music.play(album: album)
+            listen(to: album)
         }
     }
 
@@ -88,10 +94,17 @@ extension AppModel {
         music.isAvailable ? music.catalogue.continueListening(music.bookProgress) : []
     }
 
-    /// The music the kids screens show: the folders marked for the children when the household
-    /// has any and a grown-up did not choose the child's libraries by hand, else all of it.
+    /// A bound device already gets its allowed folders from the server. Shared devices apply the child's own plan.
     var kidsMusic: MusicCatalogue {
-        kidsControl.hearsOnlyKidsMusic ? music.catalogue.forKids : music.catalogue
+        let catalogue = music.catalogue
+        if isBoundToKids {
+            return kidsControl.hearsOnlyKidsMusic ? catalogue.forKids : catalogue
+        }
+        guard let profileID = activeProfile?.id, let scope = kidsControl.musicScope(for: profileID) else {
+            return MusicCatalogue()
+        }
+        if let chosen = scope.chosen { return catalogue.limited(toMusicSources: Set(chosen)) }
+        return scope.markedOnly ? catalogue.forKids : catalogue
     }
 
     /// The stories a child began, within what they may hear.
