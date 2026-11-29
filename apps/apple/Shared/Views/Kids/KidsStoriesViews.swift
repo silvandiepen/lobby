@@ -263,7 +263,7 @@ struct KidsStoryView: View {
     private var isWide: Bool { sizeClass == .regular }
 
     var body: some View {
-        let book = app.music.book(storyID)
+        let book = app.kidsMusic.books[storyID]
         GeometryReader { proxy in
             ScrollView {
                 if let book {

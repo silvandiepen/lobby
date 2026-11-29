@@ -1036,6 +1036,31 @@ describe("the grown-ups' answers", () => {
       expect((await library(tablet.token)).albums).toEqual([]);
     });
 
+    it("resets the music cursor between all folders and an empty selection", async () => {
+      type Page = { cursor: string; reset: boolean; tracks: unknown[] };
+      const library = async (cursor?: string): Promise<Page> =>
+        (
+          await call<Page>(
+            tablet.token,
+            "GET",
+            "/v1/music/library" +
+              (cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`),
+          )
+        ).body;
+      const all = await library();
+      expect(all.tracks).toHaveLength(2);
+
+      await setPlan({ musicSourceIds: [] });
+      const empty = await library(all.cursor);
+      expect(empty.reset).toBe(true);
+      expect(empty.tracks).toEqual([]);
+
+      await setPlan({ musicSourceIds: null });
+      const restored = await library(empty.cursor);
+      expect(restored.reset).toBe(true);
+      expect(restored.tracks).toHaveLength(2);
+    });
+
     it("goes back to everything when the mark is taken away", async () => {
       markLittle(true);
       expect(await play(trackOf("Music"))).toBe(404);

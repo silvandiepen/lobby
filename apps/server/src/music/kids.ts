@@ -62,5 +62,5 @@ export function inSources(
 
 /** Tells a child's folders apart from another's, so a cursor from one is not used for the other. */
 export function sourcesKey(sources: string[] | null): string {
-  return sources === null ? "" : [...sources].sort().join(",");
+  return sources === null ? "" : JSON.stringify([...sources].sort());
 }
