@@ -82,9 +82,18 @@ enum MusicTime {
             : String(format: "%d:%02d", minutes, rest)
     }
 
-    /// "42 min", "3 h 5 min".
+    /// "42 sec", "5 min 07 sec", "20 h 55 min 42 sec".
     static func long(_ milliseconds: Int) -> String {
-        let minutes = Int((Double(milliseconds) / 60_000).rounded())
-        return minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(max(1, minutes)) min"
+        let total = max(0, milliseconds / 1000)
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let seconds = total % 60
+        if hours > 0 {
+            return "\(hours) h " + String(format: "%02d min %02d sec", minutes, seconds)
+        }
+        if minutes > 0 {
+            return String(format: "%d min %02d sec", minutes, seconds)
+        }
+        return "\(seconds) sec"
     }
 }

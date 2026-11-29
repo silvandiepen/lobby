@@ -71,7 +71,8 @@ final class InPlaceUITests: LobbyUITestCase {
         try await pair(with: servers)
         waitFor(app.buttons["profile.Kids"], "The viewer picker").tap()
         waitFor(app.buttons["kids.tab.stories"], "The kids screens", timeout: 60).tap()
-        waitFor(element("kids.story.The Brave Little Teapot"), "A kids story", timeout: 30).tap()
+        let title = "The Lighthouse Keeper's Cat"
+        waitFor(element("kids.story.\(title)"), "A kids story", timeout: 30).tap()
         let play = waitFor(app.buttons["kids.story.play"], "The story's page")
         play.tap()
 
@@ -84,9 +85,9 @@ final class InPlaceUITests: LobbyUITestCase {
 
         play.tap()
         let playFromBeginning = waitFor(app.buttons["kids.story.playFromBeginning"], "Play beside Resume")
-        XCTAssertTrue(play.wait(for: \.label, toEqual: "Resume The Brave Little Teapot", timeout: 5))
+        XCTAssertTrue(play.wait(for: \.label, toEqual: "Resume \(title)", timeout: 5))
         playFromBeginning.tap()
-        XCTAssertTrue(play.wait(for: \.label, toEqual: "Pause The Brave Little Teapot", timeout: 5))
+        XCTAssertTrue(play.wait(for: \.label, toEqual: "Pause \(title)", timeout: 5))
         XCTAssertFalse(element("kids.player").exists)
 
         element("kids.nowPlaying").tap()

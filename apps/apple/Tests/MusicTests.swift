@@ -56,8 +56,11 @@ import Testing
         #expect(MusicTime.short(187_000) == "3:07")
         #expect(MusicTime.clock(3_765) == "1:02:45")
         #expect(MusicTime.clock(.nan) == "0:00")
-        #expect(MusicTime.long(180_000) == "3 min")
-        #expect(MusicTime.long(11_100_000) == "3 h 5 min")
+        #expect(MusicTime.long(0) == "0 sec")
+        #expect(MusicTime.long(42_000) == "42 sec")
+        #expect(MusicTime.long(187_000) == "3 min 07 sec")
+        #expect(MusicTime.long(3_604_999) == "1 h 00 min 04 sec")
+        #expect(MusicTime.long(75_342_000) == "20 h 55 min 42 sec")
     }
 }
 
