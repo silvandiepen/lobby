@@ -130,7 +130,7 @@ final class PushCenter: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         // In front, the app shows the question itself; also one that came sealed through the
-        // relay and that nothing on this device opened (the Mac has no notification service).
+        // relay and that the notification service could not open.
         let content = notification.request.content
         let unopened = (content.userInfo["lobby"] as? [String: Any])?["s"] != nil
         return content.categoryIdentifier == Self.kidsCategory || unopened ? [] : [.banner, .sound]
