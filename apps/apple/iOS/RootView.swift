@@ -57,7 +57,7 @@ struct RootView: View {
         .task { await app.watchRoad() }
         .task { await app.watchDownloads() }
         .task { await app.watchWanted() }
-        .task { await app.remote.run() }
+        .onAppear { app.startLiveChannel() }
         .onChange(of: scenePhase) { _, phase in
             // In the background without a film: others cannot start one here.
             app.remote.isForeground = phase == .active || (phase == .inactive && app.remote.isForeground)

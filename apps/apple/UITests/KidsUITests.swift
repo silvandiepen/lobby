@@ -8,7 +8,7 @@ final class KidsUITests: LobbyUITestCase {
     private static let child = "Child"
 
     /// Adds a kids viewer and opens the app as them. The viewer goes again after the test.
-    private func openAsKid(_ kids: [String: [String]]) async throws -> TestServers {
+    private func openAsKid(_ kids: [String: [String]], bound: Bool = false) async throws -> TestServers {
         let servers = try TestServers.load()
         let manager = ManagerAPI(server: servers.paired)
         try await manager.removeOtherDevices()
@@ -23,7 +23,14 @@ final class KidsUITests: LobbyUITestCase {
         }
         launch()
         try await pair(with: servers)
-        waitFor(app.buttons["profile.\(Self.child)"], "The viewer picker").tap()
+        let profile = waitFor(app.buttons["profile.\(Self.child)"], "The viewer picker")
+        if bound {
+            try await manager.bindOtherDevices(toViewer: Self.child)
+            app.terminate()
+            launch(clean: false)
+        } else {
+            profile.tap()
+        }
         waitFor(app.buttons["kids.tab.home"], "The kids screens")
         return servers
     }
@@ -77,6 +84,24 @@ final class KidsUITests: LobbyUITestCase {
         app.buttons["kids.tab.onHere"].tap()
         expectHeading("On here")
         waitFor(element("kids.nothing"), "Nothing on here yet")
+    }
+
+    func testAModeChangeStopsFullscreenPlayback() async throws {
+        let servers = try await openAsKid(try await everything(), bound: true)
+        app.buttons["kids.tab.movies"].tap()
+        waitFor(app.buttons["kids.poster.The Long Test"], "A film").tap()
+        waitFor(app.buttons["kids.play"], "Play").tap()
+
+        let deadline = Date().addingTimeInterval(25)
+        var position = 0
+        while position < 2, Date() < deadline {
+            position = playerElapsedSeconds() ?? position
+        }
+        guard position >= 2 else { return XCTFail("The film did not start.") }
+
+        try await ManagerAPI(server: servers.paired).turnOff(viewer: Self.child)
+        XCTAssertTrue(app.staticTexts["Lobby is resting"].waitForExistence(timeout: 15),
+                      "The live mode change should dismiss the full-screen player.")
     }
 
     func testOnlyWhatIsAllowedIsThereAlsoAfterARelaunch() async throws {
@@ -248,7 +273,9 @@ final class KidsUITests: LobbyUITestCase {
         let group = app.switches["viewer.group.Kids"]
         waitFor(element("viewer.summary"), "What there is to watch")
         for _ in 0..<4 where !(group.exists && group.isHittable) { app.swipeUp() }
-        group.switches.firstMatch.tap()
+        // A new kids viewer begins with the household's kids part (KidsSetup.defaultLimits), which
+        // is on already by the time the page shows it; only a viewer that began without it needs the tap.
+        if (group.switches.firstMatch.value as? String) != "1" { group.switches.firstMatch.tap() }
         attachScreenshot("manage-viewer")
         let summary = app.staticTexts.matching(NSPredicate(format: "label == '2 films and 0 series to watch.'")).firstMatch
         for _ in 0..<4 where !summary.exists { app.swipeDown() }
@@ -266,7 +293,7 @@ final class KidsUITests: LobbyUITestCase {
         } else {
             app.buttons["profile.menu"].firstMatch.tap()
             waitFor(app.buttons["Settings…"], "Settings in the viewer menu").tap()
-            scrolledTo(app.buttons["settings.manage"], "Devices and Viewers").tap()
+            scrolledTo(app.buttons["settings.viewers"], "Viewers").tap()
         }
     }
 }
