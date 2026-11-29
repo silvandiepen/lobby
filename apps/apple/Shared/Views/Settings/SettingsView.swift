@@ -586,6 +586,7 @@ private struct ThisDevicePage: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        @Bindable var app = app
         LobbyForm {
             Section {
                 LabeledContent("Name", value: app.device?.name ?? app.environment.device.name)
@@ -604,6 +605,12 @@ private struct ThisDevicePage: View {
                 } footer: {
                     Text("Other devices of the household can start something here with Play On.")
                 }
+            }
+            Section {
+                Toggle("Seasonal Shelves", isOn: $app.showsSeasonalShelves)
+                    .accessibilityIdentifier("settings.seasonalShelves")
+            } footer: {
+                Text("Show films for the time of year on Home.")
             }
             SettingsPageNote(page: .device)
         }

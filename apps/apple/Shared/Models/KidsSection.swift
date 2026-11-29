@@ -14,13 +14,14 @@ struct KidsRoute: Hashable, Sendable {
 
 /// What a "See all" shows.
 enum KidsListing: String, Hashable, Sendable {
-    case new, stories, albums
+    case new, stories, albums, christmas
 
     var title: String {
         switch self {
         case .new: "New"
         case .stories: "Stories"
         case .albums: "Albums"
+        case .christmas: SeasonalCollection.christmas.title
         }
     }
 }

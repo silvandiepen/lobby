@@ -7,6 +7,7 @@ enum BrowseScope: Hashable, Sendable {
     case home
     case movies
     case series
+    case seasonal(SeasonalCollection)
     /// `CategoryShelf.id`.
     case category(String)
     /// `LibraryGroup.id`.
@@ -164,6 +165,7 @@ struct BrowseBuilder: Sendable {
         case .home: home()
         case .movies: list(shelves.movies, avoiding: avoiding)
         case .series: list(shelves.series, avoiding: avoiding)
+        case .seasonal(let collection): BrowsePage(all: collection.films(in: shelves.movies))
         case .category(let id):
             shelves.category(id: id).map { category($0, avoiding: avoiding, section: section) } ?? .empty
         case .group(let id): shelves.group(id: id).map { group($0, avoiding: avoiding) } ?? .empty

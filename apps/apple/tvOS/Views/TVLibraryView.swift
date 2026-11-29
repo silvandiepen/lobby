@@ -138,6 +138,8 @@ struct TVRouteView: View {
             TVBrowsePage(scope: .group(id), title: app.shelves.group(id: id)?.name ?? "", look: app.look(ofGroup: id))
         case .recentlyAdded:
             TVBrowsePage(scope: .home)
+        case .seasonal(let collection):
+            TVBrowsePage(scope: .seasonal(collection), title: collection.title)
         case .viewerStats(let id):
             TVStatsPage(app: app, profileID: id)
         case .person(let id):
@@ -163,10 +165,18 @@ struct TVBrowsePage: View {
     @State private var section: String?
 
     var body: some View {
-        let whole = app.page(scope)
+        if scope == .home {
+            TimelineView(.everyMinute) { browse(at: $0.date) }
+        } else {
+            browse(at: nil)
+        }
+    }
+
+    private func browse(at date: Date?) -> some View {
+        let whole = app.page(scope, at: date)
         let chosen = section.flatMap { id in whole.sections.contains { $0.id == id } ? id : nil }
         let page = chosen.map { app.page(scope, section: $0) } ?? whole
-        GeometryReader { proxy in
+        return GeometryReader { proxy in
             ScrollViewReader { scroller in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: TVMetrics.shelfGap) {
@@ -187,7 +197,13 @@ struct TVBrowsePage: View {
                             TVSectionTabs(sections: whole.sections, selection: $section)
                         }
                         ForEach(page.rows) { row in
-                            TVShelf(title: row.title, look: look(of: row)) { tiles(row) }
+                            TVShelf(title: row.title, look: look(of: row)) {
+                                tiles(row)
+                                if let route = row.seeAll, case .seasonal = route {
+                                    NavigationLink("See all", value: route)
+                                        .accessibilityLabel("See all \(row.title)")
+                                }
+                            }
                                 .id(row.id)
                         }
                         if !page.all.isEmpty {
@@ -373,6 +389,7 @@ extension BrowseScope {
         case .home: "home"
         case .movies: "movies"
         case .series: "series"
+        case .seasonal(let collection): "seasonal:\(collection.rawValue)"
         case .category(let id): "category:\(id)"
         case .group(let id): "group:\(id)"
         }
@@ -380,7 +397,7 @@ extension BrowseScope {
 
     var tvFixedFilters: Set<TVFilterPart> {
         switch self {
-        case .movies, .series: [.kind]
+        case .movies, .series, .seasonal: [.kind]
         case .category: [.category]
         case .home, .group: []
         }

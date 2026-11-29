@@ -49,6 +49,53 @@ import Testing
             updatedAt: now.addingTimeInterval(updated))
     }
 
+    @Test func christmasRunsThroughTheNewYearInTheDevicesTimeZone() throws {
+        let november24 = try #require(ISO8601DateFormatter().date(from: "2026-11-24T23:30:00Z"))
+        let january6 = try #require(ISO8601DateFormatter().date(from: "2027-01-06T23:30:00Z"))
+        let malta = try #require(TimeZone(identifier: "Europe/Malta"))
+        #expect(SeasonalCollection.active(on: november24, timeZone: .gmt) == nil)
+        #expect(SeasonalCollection.active(on: november24, timeZone: malta) == .christmas)
+        #expect(SeasonalCollection.active(on: january6, timeZone: .gmt) == .christmas)
+        #expect(SeasonalCollection.active(on: january6, timeZone: malta) == nil)
+    }
+
+    @Test func theChristmasFilterUsesFilmTitlesAndExplicitCategories() {
+        let classics = [
+            Make.movie("elf", title: "Elf", year: 2003),
+            Make.movie("home", title: "Home Alone", year: 1990),
+            Make.movie("title", title: "Arthur Christmas", year: 2011),
+            Make.movie("category", title: "A winter story", categories: ["Christmas Movies"]),
+        ]
+        let unrelated = [
+            Make.movie("different-elf", title: "Elf", year: 2025),
+            Make.movie("reused-title", title: "Carol", year: 2023),
+            Item(id: "series", kind: .show, title: "Christmas Show", addedAt: now),
+        ]
+        let page = builder(classics + unrelated).page(.seasonal(.christmas))
+        #expect(Set(page.all.map(\.id)) == Set(classics.map(\.id)))
+    }
+
+    @MainActor @Test func homeOpensTheChristmasListAndRespectsTheDeviceSetting() async throws {
+        let test = try TestApp()
+        test.household.change {
+            $0.items = [
+                Make.movie("elf", title: "Elf", year: 2003),
+                Make.movie("ordinary", title: "A day out"),
+            ]
+        }
+        let app = try await test.launchPaired(as: "alex")
+        let december = try #require(ISO8601DateFormatter().date(from: "2026-12-01T12:00:00Z"))
+        let october = try #require(ISO8601DateFormatter().date(from: "2026-10-01T12:00:00Z"))
+        let row = try #require(app.page(.home, at: december).rows.first { $0.id == "seasonal.christmas" })
+        #expect(row.titleIDs == ["elf"])
+        #expect(row.seeAll == .seasonal(.christmas))
+        #expect(app.page(.seasonal(.christmas)).all.map(\.id) == ["elf"])
+        #expect(!app.page(.home, at: october).rows.contains { $0.id == row.id })
+        app.showsSeasonalShelves = false
+        #expect(!app.page(.home, at: december).rows.contains { $0.id == row.id })
+        #expect(!test.launch().showsSeasonalShelves)
+    }
+
     // MARK: Banner
 
     @Test func theBannerHasTheNewestAndWhatTheViewerIsIn() {

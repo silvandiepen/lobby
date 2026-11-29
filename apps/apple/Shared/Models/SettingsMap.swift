@@ -128,7 +128,7 @@ enum SettingsPage: String, CaseIterable, Hashable, Sendable, Identifiable {
         case .skipping: ["skip intro", "intro", "credits", "next episode"]
         case .connection: ["address", "status", "version", "road", "direct connection", "sign out", "tailscale"]
         case .servers: ["switch", "library", "add server"]
-        case .device: ["name", "role", "play on", "others can play"]
+        case .device: ["name", "role", "play on", "others can play", "seasonal shelves", "Christmas", "Home"]
         case .downloads: ["mobile data", "cellular", "downloaded only", "offline", "wi-fi"]
         case .kidsMode: ["kids icon", "trailers", "children"]
         case .devices: ["pair", "code", "approve", "waiting", "invite", "add a device", "remove device"]

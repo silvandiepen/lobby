@@ -2019,13 +2019,44 @@ final class AppModel {
         return rows
     }
 
+    var showsSeasonalShelves: Bool {
+        get {
+            access(keyPath: \.showsSeasonalShelves)
+            return environment.settings.seasonalShelves
+        }
+        set {
+            withMutation(keyPath: \.showsSeasonalShelves) { environment.settings.seasonalShelves = newValue }
+        }
+    }
+
+    func activeSeasonalCollection(at date: Date? = nil) -> SeasonalCollection? {
+        guard showsSeasonalShelves else { return nil }
+        return SeasonalCollection.active(on: date ?? environment.now())
+    }
+
+    func seasonalKidsFilms(_ collection: SeasonalCollection) -> [Item] {
+        guard kidsControl.screen.showsFilms else { return [] }
+        return collection.films(in: kidsLibrary.movies)
+    }
+
     /// A page of the library: its banner and rows. Made once for each state of the library.
     ///
     /// - Parameter section: Of a category with others inside it, the one of those to show
     ///   under its banner; nil for all of it.
-    func page(_ scope: BrowseScope, section: String? = nil) -> BrowsePage {
+    func page(_ scope: BrowseScope, section: String? = nil, at date: Date? = nil) -> BrowsePage {
         let home = homePage
-        if scope == .home { return home }
+        if scope == .home {
+            guard let collection = activeSeasonalCollection(at: date) else { return home }
+            let films = page(.seasonal(collection)).all
+            guard !films.isEmpty else { return home }
+            var page = home
+            let row = BrowseRow(
+                id: "seasonal.\(collection.rawValue)", title: collection.title,
+                content: .items(Array(films.prefix(BrowseBuilder.rowLimit))), seeAll: .seasonal(collection))
+            let position = page.rows.first?.id == "continueWatching" ? 1 : 0
+            page.rows.insert(row, at: position)
+            return page
+        }
         let key = PageKey(scope: scope, section: section)
         if let made = pages[key] { return made }
         guard let builder else { return .empty }

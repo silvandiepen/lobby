@@ -307,6 +307,7 @@ struct LocalSettings: Sendable {
     private static let sidebarGenresKey = "lobby.sidebarShowsGenres"
     private static let sidebarFoldedKey = "lobby.sidebarFoldedGroups"
     private static let sidebarAllKey = "lobby.sidebarShowsAllOfGroups"
+    private static let seasonalShelvesKey = "lobby.seasonalShelves"
     private static let kidsTrailersKey = "lobby.kidsTrailers"
 
     private let suiteName: String?
@@ -407,6 +408,12 @@ struct LocalSettings: Sendable {
         nonmutating set { defaults.set(newValue.sorted(), forKey: Self.sidebarAllKey) }
     }
 
+    /// Whether Home shows shelves that follow the calendar.
+    var seasonalShelves: Bool {
+        get { defaults.object(forKey: Self.seasonalShelvesKey) as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: Self.seasonalShelvesKey) }
+    }
+
     /// Whether a kids viewer sees trailers on this device. On unless a grown-up turns it off.
     var kidsTrailers: Bool {
         get { defaults.object(forKey: Self.kidsTrailersKey) as? Bool ?? true }
@@ -432,6 +439,7 @@ struct LocalSettings: Sendable {
         defaults.removeObject(forKey: Self.sidebarFoldedKey)
         defaults.removeObject(forKey: Self.sidebarAllKey)
         defaults.removeObject(forKey: Self.kidsTrailersKey)
+        defaults.removeObject(forKey: Self.seasonalShelvesKey)
     }
 
     private func read<Value: Decodable>(_ type: Value.Type, _ key: String) -> Value? {

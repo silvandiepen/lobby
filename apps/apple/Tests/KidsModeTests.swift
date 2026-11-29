@@ -43,6 +43,18 @@ import Testing
             categoryGroups: Self.groups))
     }
 
+    @Test func theChristmasShelfOnlyUsesFilmsInTheChildsLibrary() async throws {
+        let household = household()
+        household.change { state in
+            for index in state.items.indices where state.items[index].id == "grown" || state.items[index].id == "bee" {
+                state.items[index].title += " Christmas"
+            }
+        }
+        let test = try testApp(household)
+        let app = try await test.launchPaired(as: "kid")
+        #expect(app.seasonalKidsFilms(.christmas).map(\.id) == ["bee"])
+    }
+
     private func testApp(_ household: Household, check: GrownUpCheck = .refused) throws -> TestApp {
         let test = try TestApp(household)
         test.environment.hasKidsScreens = true

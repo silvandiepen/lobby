@@ -167,6 +167,8 @@ extension AppModel {
             return KidsOverview.stories(books, limit: nil)
         case .albums:
             return KidsOverview.albums(albums, limit: nil)
+        case .christmas:
+            return seasonalKidsFilms(.christmas).map { KidsEntry(kind: .title($0), addedAt: $0.addedAt) }
         }
     }
 }
