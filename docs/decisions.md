@@ -831,4 +831,4 @@ Context: a parent who turns Lobby off for a child gets a fight. "One more minute
 
 Rejected: a timer in the server that sets the override when due (lost on a restart, and an offline device would not know); an override with a start time (it would replace the running one while the child still watches); counting by the device's clock (a child can set it).
 
-Migration 33 adds the countdown table after the rest-grant field in migration 32. A countdown takes precedence over any answer given before it is due.
+Migration 34 adds the countdown table after the rest-grant field in migration 33. A countdown takes precedence over any answer given before it is due.

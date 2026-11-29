@@ -1630,7 +1630,7 @@ export const migrations: Migration[] = [
     `,
   },
   {
-    version: 33,
+    version: 34,
     name: "kids countdown",
     sql: `
       -- "Turn off in 5 minutes" (docs/decisions.md, D-077), one per viewer: a switch to Nothing due
