@@ -139,9 +139,7 @@ extension AppModel {
     /// slow network or no network does not keep the child going.
     func kidsTurnOffDue(_ countdown: KidsOffCountdown) async {
         guard isKidsMode else { return }
-        var resting = KidsNow(at: .resting(.override), until: countdown.until)
-        resting.servedAt = nil
-        kidsControl.heard(resting)
+        kidsControl.apply(KidsNow(at: .resting(.override), until: countdown.until))
         await kidsModeChanged()
         music.player.restoreVolume()
     }

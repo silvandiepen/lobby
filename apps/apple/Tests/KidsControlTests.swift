@@ -31,6 +31,18 @@ import Testing
             expiresAt: 600_000)
     }
 
+    @Test func aLocalTurnOffKeepsTheChildOffline() {
+        let model = KidsControlModel()
+        model.wentOffline()
+        model.apply(KidsNow(at: .resting(.override)))
+        #expect(model.isOffline)
+        guard case .resting(let resting) = model.screen else {
+            Issue.record("Expected the resting screen")
+            return
+        }
+        #expect(!resting.canAsk)
+    }
+
     @Test func showsTheLibraryAsBeforeWithoutAPlan() {
         #expect(KidsControlModel.screen(for: nil, request: nil, isOffline: false) == .open)
         #expect(KidsControlModel.screen(for: Self.everything, request: nil, isOffline: false) == .open)

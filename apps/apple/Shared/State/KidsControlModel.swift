@@ -290,6 +290,11 @@ final class KidsControlModel {
     /// The live channel said what the child may do now.
     func heard(_ now: KidsNow) {
         isOffline = false
+        apply(now)
+    }
+
+    /// Updates permissions locally while keeping the current connectivity state.
+    func apply(_ now: KidsNow) {
         let answerEnded = !(self.now?.at.waiting ?? false) && now.at.waiting
         self.now = now
         if answerEnded { request = nil }

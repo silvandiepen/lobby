@@ -859,7 +859,7 @@ final class AppModel {
             let lockChanged = kidsControl.heard(lock: lock)
             if lockChanged { await applyKidsLock() }
             // Keep the signed offline copy in step with the switch or countdown.
-            if lockChanged || (countdownChanged && isBoundToKids), let client = liveClient {
+            if lockChanged || countdownChanged, let client = liveClient {
                 await refreshKidsControl(using: client)
             }
             // Films come back: fetch what there is.
