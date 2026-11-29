@@ -96,10 +96,14 @@ private struct KidsListeningRoot: View {
 /// Where a tap on the kids screens leads: a story, a category, or a film or series.
 private struct KidsDestination: View {
     let route: KidsRoute
+    @Environment(AppModel.self) private var app
+    @Environment(\.motion) private var motion
 
     var body: some View {
         Group {
-            if let story = route.storyID {
+            if let listing = route.listing {
+                KidsListingView(listing: listing)
+            } else if let story = route.storyID {
                 KidsStoryView(storyID: story)
             } else if let category = route.categoryID {
                 KidsCategoryView(categoryID: category)
@@ -108,6 +112,12 @@ private struct KidsDestination: View {
             }
         }
         .opensPage(route)
+        // What plays stays with the child on every page: the big bar, and a tap opens the player.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            KidsListeningBar()
+                .padding(.bottom, AppTheme.Space.s)
+                .animation(motion.animation(.open), value: app.music.player.isActive)
+        }
     }
 }
 

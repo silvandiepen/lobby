@@ -9,6 +9,7 @@ import { log } from "../log.ts";
 import { fileResponse } from "../playback/files.ts";
 import { COMPACT_KBPS, isCompactAlready, type CompactKbps } from "./copies.ts";
 import { registerMusicEditRoutes } from "./edit.ts";
+import { sourcesKey } from "./kids.ts";
 import type { MusicLibrary } from "./library.ts";
 import { extensionOf } from "../library/parse.ts";
 import { registerMusicViewerRoutes } from "./viewer-routes.ts";
@@ -70,13 +71,16 @@ function decodeCursor(
   catalogueId: string,
   cursor: string | undefined,
   current: number,
+  scope: string,
 ): { revision: number; id: string } | null | "reset" {
   if (cursor === undefined || cursor === "") return null;
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
     if (!Array.isArray(parsed)) return "reset";
-    const [catalogue, kind, revision, id] = parsed as unknown[];
+    const [catalogue, kind, revision, id, from] = parsed as unknown[];
     if (catalogue !== catalogueId || kind !== "music" || typeof id !== "string") return "reset";
+    // Another set of folders (a child's, or changed since) starts over.
+    if ((from ?? "") !== scope) return "reset";
     // Later than now: the catalogue was put back from a backup.
     if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision > current) {
       return "reset";
@@ -99,13 +103,20 @@ export function registerMusicRoutes(app: Hono<AppEnv>, deps: MusicRouteDeps): vo
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
       throw new ApiError("invalid_request", `"limit" must be a whole number from 1 to 1000.`);
     }
-    const decoded = decodeCursor(catalogueId, c.req.query("cursor"), music.catalogue.revision);
-    const { next, ...page } = reader.page(decoded === "reset" ? null : decoded, limit);
+    const sources = c.get("musicSources") ?? null;
+    const scope = sourcesKey(sources);
+    const decoded = decodeCursor(
+      catalogueId,
+      c.req.query("cursor"),
+      music.catalogue.revision,
+      scope,
+    );
+    const { next, ...page } = reader.page(decoded === "reset" ? null : decoded, limit, sources);
     return c.json({
       ...page,
-      cursor: Buffer.from(JSON.stringify([catalogueId, "music", next.revision, next.id])).toString(
-        "base64url",
-      ),
+      cursor: Buffer.from(
+        JSON.stringify([catalogueId, "music", next.revision, next.id, scope]),
+      ).toString("base64url"),
       reset: decoded === "reset",
     });
   });
@@ -116,13 +127,16 @@ export function registerMusicRoutes(app: Hono<AppEnv>, deps: MusicRouteDeps): vo
   app.get("/v1/music/artists/:id", (c) => {
     const [artist] = reader.artists([c.req.param("id")]);
     if (!artist) throw gone("artist");
-    return c.json({ artist, albums: reader.albumsOfArtist(artist.id) });
+    return c.json({
+      artist,
+      albums: reader.albumsOfArtist(artist.id, c.get("musicSources") ?? null),
+    });
   });
 
   app.get("/v1/music/albums/:id", (c) => {
     const [album] = reader.albums([c.req.param("id")]);
     if (!album) throw gone("album");
-    return c.json({ album, tracks: reader.tracksOfAlbum(album.id) });
+    return c.json({ album, tracks: reader.tracksOfAlbum(album.id, c.get("musicSources") ?? null) });
   });
 
   app.get("/v1/music/tracks/:id", (c) => {
@@ -134,7 +148,7 @@ export function registerMusicRoutes(app: Hono<AppEnv>, deps: MusicRouteDeps): vo
   app.get("/v1/music/books/:id", (c) => {
     const [book] = reader.books([c.req.param("id")]);
     if (!book) throw gone("book");
-    return c.json({ book, tracks: reader.tracksOfBook(book.id) });
+    return c.json({ book, tracks: reader.tracksOfBook(book.id, c.get("musicSources") ?? null) });
   });
 
   app.get("/v1/music/status", (c) => {

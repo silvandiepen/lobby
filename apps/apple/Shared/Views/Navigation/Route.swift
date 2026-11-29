@@ -57,7 +57,12 @@ enum Route: Hashable, Sendable {
 
 /// The places of the music.
 enum MusicSection: String, CaseIterable, Hashable, Sendable {
-    case home, artists, albums, songs, books, playlists, favourites
+    case home, artists, albums, songs, books, kids, playlists, favourites
+
+    /// The places to list: "For Kids" only while a folder marked for the children has music.
+    static func shown(in catalogue: MusicCatalogue) -> [MusicSection] {
+        allCases.filter { $0 != .kids || catalogue.hasKidsMusic }
+    }
 
     var title: String {
         switch self {
@@ -66,6 +71,7 @@ enum MusicSection: String, CaseIterable, Hashable, Sendable {
         case .albums: "Albums"
         case .songs: "Songs"
         case .books: "Stories"
+        case .kids: "For Kids"
         case .playlists: "Playlists"
         case .favourites: "Favourites"
         }
@@ -78,6 +84,7 @@ enum MusicSection: String, CaseIterable, Hashable, Sendable {
         case .albums: AppSymbol.albums
         case .songs: AppSymbol.songs
         case .books: AppSymbol.audiobooks
+        case .kids: AppSymbol.kids
         case .playlists: AppSymbol.playlists
         case .favourites: AppSymbol.favourite
         }
@@ -87,8 +94,16 @@ enum MusicSection: String, CaseIterable, Hashable, Sendable {
 #if !os(tvOS)
 extension View {
     /// Teaches a navigation stack to show the library's routes.
-    func lobbyDestinations() -> some View {
-        navigationDestination(for: Route.self) { RouteView(route: $0).opensPage($0) }
+    /// - Parameter pagesShowTheMiniPlayer: Every page it opens carries the mini player itself, where
+    ///   a split view's detail column does not pass the stack's own on to the pages.
+    func lobbyDestinations(pagesShowTheMiniPlayer: Bool = false) -> some View {
+        navigationDestination(for: Route.self) { route in
+            if pagesShowTheMiniPlayer {
+                RouteView(route: route).opensPage(route).musicMiniPlayer()
+            } else {
+                RouteView(route: route).opensPage(route)
+            }
+        }
     }
 }
 

@@ -7,6 +7,13 @@ export interface MusicRootConfig {
   path: string;
   name: string;
   hint: MusicHint;
+  /** In a Kids group: for the children. */
+  kids: boolean;
+}
+
+/** A group named "Kids", "Kids Music" or "Kinderen" is for the children, as for films (D-019). */
+export function isKidsGroup(group: string | null | undefined): boolean {
+  return group !== null && group !== undefined && /kid|kinder/i.test(group);
 }
 
 export interface Chapter {

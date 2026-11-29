@@ -264,6 +264,28 @@ describe("changing the settings", () => {
     expect(restarts).toBe(0);
   });
 
+  it("takes a music folder for the children, read at the next start", async () => {
+    const music = join(dir, "drive", "Music");
+    mkdirSync(music, { recursive: true });
+    await start({ roots: [{ path: music, hint: "music", name: "Music" }] });
+    const reply = await patch(
+      { roots: [{ path: music, hint: "music", name: "Music", group: "Kids" }] },
+      { dryRun: true },
+    );
+    expect(reply.status).toBe(200);
+    expect(reply.body).toMatchObject({ dryRun: true, restart: true });
+    const messages = (reply.body["effects"] as { message: string }[]).map((one) => one.message);
+    expect(messages).toContain("Music and audiobook folders are taken after a restart.");
+    expect(running?.services.db.get("select kids from music_source")).toEqual({ kids: 0 });
+    expect(
+      (await patch({ roots: [{ path: music, hint: "music", name: "Music", group: "Kids" }] }))
+        .status,
+    ).toBe(200);
+    expect(readSettings(join(dir, "data"))?.values["roots"]).toEqual([
+      { path: music, hint: "music", name: "Music", group: "Kids" },
+    ]);
+  });
+
   it("takes the name, the folders, converting, the addresses and backups at once", async () => {
     makeVideo(join(dir, "drive", "Films", "Night Train (1999).mp4"));
     await start({

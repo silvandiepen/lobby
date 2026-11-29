@@ -8,7 +8,7 @@ import { parseRemoteAddresses } from "./addresses.ts";
 import { LOGO_PATH } from "./artwork/logos.ts";
 import type { SourceHint } from "./library/parse.ts";
 import { readOutsideConfig, type OutsideConfig } from "./outside/config.ts";
-import { MUSIC_HINTS, type MusicHint, type MusicRootConfig } from "./music/types.ts";
+import { isKidsGroup, MUSIC_HINTS, type MusicHint, type MusicRootConfig } from "./music/types.ts";
 import { readSettings, withSettings } from "./settings/store.ts";
 
 export interface RootConfig {
@@ -283,7 +283,12 @@ export function parseConfig(input: RawConfig, configPath: string): Config {
     }
     if (isMusicHint(root.hint)) {
       const path = root.path.replace(/\/+$/, "");
-      musicRoots.push({ path, name: root.name || basename(path), hint: root.hint });
+      musicRoots.push({
+        path,
+        name: root.name || basename(path),
+        hint: root.hint,
+        kids: isKidsGroup(root.group),
+      });
       return [];
     }
     if (!HINTS.includes(root.hint)) {

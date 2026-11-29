@@ -244,7 +244,7 @@ beforeEach(async () => {
   music = new MusicLibrary(db, {
     dataDir: join(dir, "data"),
     music: {
-      roots: [{ path: join(dir, "Music"), name: "Music", hint: "music" }],
+      roots: [{ path: join(dir, "Music"), name: "Music", hint: "music", kids: false }],
       cacheDir: join(dir, "music-cache"),
       maxCacheGb: 1,
       minFreeGb: 0,

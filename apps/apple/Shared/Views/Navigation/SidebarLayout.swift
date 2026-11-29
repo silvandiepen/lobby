@@ -66,7 +66,7 @@ struct SidebarLayout: View {
                 }
                 if app.music.isAvailable {
                     Section {
-                        ForEach(MusicSection.allCases, id: \.self) { section in
+                        ForEach(MusicSection.shown(in: app.music.catalogue), id: \.self) { section in
                             row(.music(section), section.title, section.symbol)
                         }
                     } header: {
@@ -117,11 +117,11 @@ struct SidebarLayout: View {
                 #if os(macOS)
                 .returns(isInFront: app.libraryPath.isEmpty)
                 #endif
-                .lobbyDestinations()
+                .musicMiniPlayer()
+                .lobbyDestinations(pagesShowTheMiniPlayer: true)
             }
             .nowPlayingBar()
             .opensFromTiles()
-            .musicMiniPlayer()
         }
         .environment(tint)
         .lobbySearch(text: $app.searchText, isSearching: $app.isSearching, prompt: app.music.isAvailable ? "Films, series and music" : "Films and series")

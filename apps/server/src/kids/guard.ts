@@ -4,6 +4,7 @@ import { matchedRoutes } from "hono/route";
 import type { Device } from "../auth/devices.ts";
 import type { Database } from "../db/database.ts";
 import type { AppEnv } from "../http/app.ts";
+import { inSources, musicSourcesFor, type MusicThing } from "../music/kids.ts";
 import type { KidsControl } from "./control.ts";
 import { kidsLimits, type KidsView } from "./limits.ts";
 import type { ModeNow } from "./plan.ts";
@@ -555,6 +556,16 @@ export function kidsGuard(deps: GuardDeps): MiddlewareHandler<AppEnv> {
     }
   };
 
+  /** The routes that name one thing of the music library, and what that is. */
+  const MUSIC_THINGS: [string, MusicThing][] = [
+    ["GET /v1/music/tracks/:id", "track"],
+    ["POST /v1/music/tracks/:id/playback", "track"],
+    ["GET /v1/music/albums/:id", "album"],
+    ["GET /v1/music/books/:id", "book"],
+    ["GET /v1/music/artists/:id", "artist"],
+    ["GET /v1/music/covers/:id", "cover"],
+  ];
+
   /** What the child's plan allows here now; null for a device that is no child's. */
   const allowedNow = (
     device: Device,
@@ -562,41 +573,25 @@ export function kidsGuard(deps: GuardDeps): MiddlewareHandler<AppEnv> {
     pattern: string,
     path: string,
     away: boolean,
-  ): { state: ModeNow; allowed: boolean | null } | null => {
+  ): { state: ModeNow; allowed: boolean | null; sources: string[] | null } | null => {
     if (device.kidsProfileId === null) return null;
     const state = control.state(device.kidsProfileId, device.id, away);
     const plan = control.plan(device.kidsProfileId);
     const asset = key.includes("/v1/assets/") ? param(pattern, path, "id") : null;
     const need = Object.hasOwn(KIDS_MODE_ROUTES, key) ? KIDS_MODE_ROUTES[key] : undefined;
     const allowed = modeAllows(db, need, state, plan.music, asset);
-    // A song of a music library the child was not given is not there for it.
-    if (
-      allowed === true &&
-      plan.musicSourceIds !== null &&
-      key.startsWith("GET /v1/music/tracks/:id")
-    ) {
-      const track = param(pattern, path, "id");
-      const source = db.get<{ source_id: string }>(
-        "select source_id from music_track where id = ?",
-        [track ?? ""],
-      )?.source_id;
-      if (source === undefined || !plan.musicSourceIds.includes(source)) {
-        return { state, allowed: null };
+    // Music from a folder the child was not given is not there for it: no song, album, book,
+    // artist or cover of it, and not the song's sound or its copies either.
+    const sources = allowed === true ? musicSourcesFor(db, plan.musicSourceIds) : null;
+    if (allowed === true && sources !== null) {
+      const thing = MUSIC_THINGS.find(([prefix]) => key.startsWith(prefix))?.[1];
+      if (thing !== undefined) {
+        if (!inSources(db, thing, param(pattern, path, "id") ?? "", sources)) {
+          return { state, allowed: null, sources };
+        }
       }
     }
-    if (
-      allowed === true &&
-      plan.musicSourceIds !== null &&
-      key === "POST /v1/music/tracks/:id/playback"
-    ) {
-      const source = db.get<{ source_id: string }>(
-        "select source_id from music_track where id = ?",
-        [param(pattern, path, "id") ?? ""],
-      )?.source_id;
-      if (source === undefined || !plan.musicSourceIds.includes(source))
-        return { state, allowed: null };
-    }
-    return { state, allowed };
+    return { state, allowed, sources };
   };
 
   const { control } = deps;
@@ -615,6 +610,8 @@ export function kidsGuard(deps: GuardDeps): MiddlewareHandler<AppEnv> {
     if (view && !permits(device, view, key, pattern, path)) throw deps.notFound();
     // When and what: after which, so a known id still tells nothing.
     const mode = allowedNow(device, key, pattern, path, away);
+    // The library and the lists in it show the child's folders only.
+    c.set("musicSources", mode?.sources ?? null);
     if (mode?.allowed === null) throw deps.notFound();
     if (mode?.allowed === false) throw deps.modeRefusal(mode.state);
 
