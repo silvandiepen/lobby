@@ -133,18 +133,28 @@ public enum KidsPlanResolver {
                 mode: source.mode, reason: source.reason, detail: source.detail, browse: browse, video: video, titles: titles,
                 listening: listening, waiting: waiting, grantId: grant)
         }
+        func granted(_ grant: KidsGrant) -> KidsModeAt {
+            let watch = grant.mode == .everything
+            return make(browse: watch, video: watch ? .all : .none, listening: plan.music, grant: grant.id)
+        }
+        let running = context.grants.filter { $0.until > ms }
         switch source.mode {
         case .everything: return make(browse: true, video: .all, listening: plan.music)
         case .listening: return make(browse: false, video: .none, listening: plan.music)
-        case .nothing, .unknown: return make(browse: false, video: .none, listening: false)
+        case .nothing:
+            let lifted = running.filter { grant in
+                grant.lifts == true && grant.itemId == nil &&
+                    (source.reason != .override || grant.at >= (context.override?.setAt ?? 0))
+            }.max { ($0.at, $0.until) < ($1.at, $1.until) }
+            if let lifted { return granted(lifted) }
+            return make(browse: false, video: .none, listening: false)
+        case .unknown: return make(browse: false, video: .none, listening: false)
         case .ask: break
         }
-        let running = context.grants.filter { $0.until > ms }
         let app = running.filter { $0.itemId == nil }.max { ($0.at, $0.until) < ($1.at, $1.until) }
         if plan.askStyle == .open {
             guard let app else { return make(browse: false, video: .none, listening: false, waiting: true) }
-            let watch = app.mode == .everything
-            return make(browse: watch, video: watch ? .all : .none, listening: plan.music, grant: app.id)
+            return granted(app)
         }
         if let app, app.mode == .everything {
             return make(browse: true, video: .all, listening: plan.music, grant: app.id)

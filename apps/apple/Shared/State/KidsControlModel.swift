@@ -208,7 +208,7 @@ final class KidsControlModel {
         }
         if at.isResting {
             var resting = KidsResting(reason: at.reason, detail: at.detail, until: now.until.map(Date.init(millisecondsSince1970:)))
-            resting.canAsk = !isOffline
+            resting.canAsk = !isOffline && (at.mode == .nothing || at.mode == .ask)
             if sendingFromRest { return .asking(.sending) }
             if let request, request.kind == .open {
                 switch request.state {
@@ -351,6 +351,7 @@ final class KidsControlModel {
 
     /// The big button of the resting page: asks the grown-ups to open Lobby now (D-075).
     func askFromRest(using client: LobbyClient, profileID: String?) async {
+        guard case .resting(let info) = screen, info.canAsk else { return }
         if let retryAt, retryAt > Date() { return }
         retryAt = nil
         request = nil

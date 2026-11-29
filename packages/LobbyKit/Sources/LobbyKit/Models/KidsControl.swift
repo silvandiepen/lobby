@@ -320,14 +320,17 @@ public struct KidsGrant: Codable, Hashable, Sendable, Identifiable {
     public var until: Int64
     public var by: String
     public var at: Int64
+    /// An answer to an open request made while Lobby is resting.
+    public var lifts: Bool?
 
-    public init(id: String, mode: KidsAnswerMode, itemId: String? = nil, until: Int64, by: String = "", at: Int64 = 0) {
+    public init(id: String, mode: KidsAnswerMode, itemId: String? = nil, until: Int64, by: String = "", at: Int64 = 0, lifts: Bool? = nil) {
         self.id = id
         self.mode = mode
         self.itemId = itemId
         self.until = until
         self.by = by
         self.at = at
+        self.lifts = lifts
     }
 }
 

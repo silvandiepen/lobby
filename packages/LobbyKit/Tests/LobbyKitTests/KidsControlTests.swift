@@ -62,6 +62,21 @@ import Testing
         #expect(KidsPlanResolver.modeAt(asking, Self.context(), at: seven).waiting)
     }
 
+    @Test func anOfflineRestGrantExpiresAndYieldsToALaterOverride() {
+        let now = Self.tuesday4pm
+        let plan = KidsPlan(defaultMode: .nothing, music: true)
+        let watch = KidsGrant(id: "rest", mode: .everything, until: now + Self.minute, at: now - 1, lifts: true)
+        var context = Self.context { $0.grants = [watch] }
+        let allowed = KidsPlanResolver.resolve(plan, context, at: now)
+        #expect(allowed.at.video == .all)
+        #expect(allowed.at.grantId == watch.id)
+        #expect(allowed.until == watch.until)
+        #expect(allowed.next?.isResting == true)
+
+        context.override = KidsOverride(mode: .nothing, until: watch.until, setAt: now)
+        #expect(KidsPlanResolver.modeAt(plan, context, at: now).isResting)
+    }
+
     @Test func followsTheScheduleWhereItCannotTellUnlessAsked() {
         var plan = KidsPlan(music: true)
         plan.places = [
