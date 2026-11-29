@@ -346,10 +346,20 @@ interface Source {
 export function planModeAt(plan: KidsPlan, context: PlanContext, at: number): Source {
   const { override, countdown } = context;
   if (countdown && countdown.endsAt <= at && countdown.until > at) {
-    return { mode: "nothing", reason: "override", detail: null, overrideBeginsAt: countdown.endsAt };
+    return {
+      mode: "nothing",
+      reason: "override",
+      detail: null,
+      overrideBeginsAt: countdown.endsAt,
+    };
   }
   if (override && override.until > at) {
-    return { mode: override.mode, reason: "override", detail: null, overrideBeginsAt: override.setAt };
+    return {
+      mode: override.mode,
+      reason: "override",
+      detail: null,
+      overrideBeginsAt: override.setAt,
+    };
   }
   const local = localTime(context.timeZone, at);
   let source: Source = { mode: plan.defaultMode, reason: "default", detail: null };
