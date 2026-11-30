@@ -807,6 +807,17 @@ Rejected: a second flag per album (a folder is the unit a household already thin
 
 **A child's hand-picked folders also apply on a shared device (LOBBY-133).** The client takes the choice from that child's live plan or verified offline copy and filters by each track's opaque source ID. A shared album plays only its allowed tracks; a story needs all its parts to preserve chapter positions. An older cached track with no source ID cannot be matched to an explicit choice. The music cursor refreshes that metadata when the updated server is available.
 
+### Update: Kids-friendly labels on individual titles
+
+A server admin can label a movie, series, home video, album or audiobook from its More menu.
+Lobby stores the label as a metadata override. Video labels count as an individual allowance
+after a child's title and category blocks. A guest household still needs its own grant. A show
+passes the allowance to its episodes, and the existing viewing plans govern when they may play.
+
+Labeled albums and audiobooks join the default Kids listening scope along with Kids folders.
+An explicit folder selection still wins. Keep the existing all-audio default when the household
+has no Kids folders. Removing the label restores the item's folder- and profile-based visibility.
+
 ## D-074 A woken TV keeps being asked to open Lobby, and the Apple TV keeps its icon
 
 Context: two reports from the real TV. Play On woke it and stopped on tvOS's own "Who is watching?", and after a profile was chosen by hand the film never came (LOBBY-124). And a film from the kids' section changed the Apple TV's icon to the kids icon (LOBBY-123).
@@ -852,14 +863,3 @@ Migration 34 adds the countdown table after the rest-grant field in migration 33
 Lobby shows **Christmas Movies** from November 25 through January 6, inclusive, using the device's local time zone. The row appears on Home when the viewer has matching films. **See all** opens the filtered film list. Turn **Seasonal Shelves** off in Settings under **This Device**, or from the viewer page on Apple TV.
 
 The apps build the shelf from the visible catalogue, including offline copies when applicable. Kids Home uses only the films the child may watch. Matches come from Christmas words in film titles, a household category explicitly named for Christmas, and known holiday films such as *Home Alone* and *Elf*. The decision uses the title and year for classics with ambiguous names. No server configuration or new metadata field is required.
-
-## D-082 Kids-friendly labels on individual titles
-
-A server admin can label a movie, series, home video, album or audiobook from its More menu.
-Lobby stores the label as a metadata override. Video labels count as an individual allowance
-after a child's title and category blocks. A guest household still needs its own grant. A show
-passes the allowance to its episodes, and the existing viewing plans govern when they may play.
-
-Labeled albums and audiobooks join the default Kids listening scope along with Kids folders.
-An explicit folder selection still wins. Keep the existing all-audio default when the household
-has no Kids folders. Removing the label restores the item's folder- and profile-based visibility.
