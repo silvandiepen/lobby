@@ -21,49 +21,53 @@ struct MusicArtistView: View {
             let songs = catalogue.sortedSongs.filter { $0.artistIds.contains(artist.id) }
             let cover = (releases + appearances).compactMap(\.coverId).first
                 ?? songs.lazy.compactMap { catalogue.coverID(of: $0) }.first
-            GeometryReader { proxy in
-                let width = min(proxy.size.width, 1280)
-                let margin = TileMetrics.margin(sizeClass)
-                let wide = width >= 610 && !typeSize.isAccessibilitySize
-                let backdrop = wide && !reduceTransparency && contrast == .standard ? cover : nil
-                ScrollView {
-                    VStack(alignment: .leading, spacing: AppTheme.Space.l) {
-                        header(artist, cover: cover, albumCount: releases.count, songs: songs, wide: wide)
-                            .padding(.horizontal, margin)
-                            .padding(.top, AppTheme.Space.s)
-                            .padding(.bottom, AppTheme.Space.m)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
-                        if !releases.isEmpty { shelf("Albums", albums: releases, width: width) }
-                        if !appearances.isEmpty { shelf("Appears On", albums: appearances, width: width) }
-                        if !songs.isEmpty {
-                            LazyVStack(alignment: .leading, spacing: 0) {
-                                Text("Songs")
-                                    .font(.title3.weight(.semibold))
-                                    .accessibilityAddTraits(.isHeader)
-                                    .padding(.bottom, AppTheme.Space.s)
-                                ForEach(Array(songs.enumerated()), id: \.element.id) { index, track in
-                                    MusicTrackRow(
-                                        track: track,
-                                        showsArtist: track.artistCredit.localizedCaseInsensitiveCompare(artist.name) != .orderedSame,
-                                        displayTitle: track.albumId.flatMap { catalogue.albums[$0]?.displayTitle(for: track) }
-                                    ) { app.music.play(songs, startAt: index) }
-                                    if index < songs.count - 1 { Divider().opacity(0.45) }
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .topLeading) {
+                    GeometryReader { proxy in
+                        let width = min(proxy.size.width, 1280)
+                        let margin = TileMetrics.margin(sizeClass)
+                        let wide = width >= 610 && !typeSize.isAccessibilitySize
+                        let backdrop = wide && !reduceTransparency && contrast == .standard ? cover : nil
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: AppTheme.Space.l) {
+                                header(artist, cover: cover, albumCount: releases.count, songs: songs, wide: wide)
+                                    .padding(.horizontal, margin)
+                                    .padding(.top, AppTheme.Space.s)
+                                    .padding(.bottom, AppTheme.Space.m)
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
+                                if !releases.isEmpty { shelf("Albums", albums: releases, width: width) }
+                                if !appearances.isEmpty { shelf("Appears On", albums: appearances, width: width) }
+                                if !songs.isEmpty {
+                                    LazyVStack(alignment: .leading, spacing: 0) {
+                                        Text("Songs")
+                                            .font(.title3.weight(.semibold))
+                                            .accessibilityAddTraits(.isHeader)
+                                            .padding(.bottom, AppTheme.Space.s)
+                                        ForEach(Array(songs.enumerated()), id: \.element.id) { index, track in
+                                            MusicTrackRow(
+                                                track: track,
+                                                showsArtist: track.artistCredit.localizedCaseInsensitiveCompare(artist.name) != .orderedSame,
+                                                displayTitle: track.albumId.flatMap { catalogue.albums[$0]?.displayTitle(for: track) }
+                                            ) { app.music.play(songs, startAt: index) }
+                                            if index < songs.count - 1 { Divider().opacity(0.45) }
+                                        }
+                                    }
+                                    .padding(.horizontal, margin)
+                                    .frame(maxWidth: AppTheme.listWidth, alignment: .leading)
                                 }
                             }
-                            .padding(.horizontal, margin)
-                            .frame(maxWidth: AppTheme.listWidth, alignment: .leading)
+                            .padding(.bottom, AppTheme.Space.xl)
+                            .frame(width: width, alignment: .leading)
                         }
+                        .defaultScrollAnchor(.topLeading, for: .alignment)
+                        .contentMargins(.horizontal, 0, for: .scrollContent)
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                        .clipped()
+                        .musicArtworkUnderToolbar(backdrop, width: width, height: heroHeight + proxy.safeAreaInsets.top,
+                                                  isNearTop: $isNearTop)
                     }
-                    .padding(.bottom, AppTheme.Space.xl)
-                    .frame(width: width, alignment: .leading)
                 }
-                .defaultScrollAnchor(.topLeading, for: .alignment)
-                .contentMargins(.horizontal, 0, for: .scrollContent)
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                .clipped()
-                .musicArtworkUnderToolbar(backdrop, width: width, height: heroHeight + proxy.safeAreaInsets.top,
-                                          isNearTop: $isNearTop)
-            }
             .artworkBackground(cover.map(Artwork.musicCover), muted: true)
             .navigationTitle(sizeClass == .compact ? "" : artist.name)
             .accessibilityIdentifier("music.artistPage")

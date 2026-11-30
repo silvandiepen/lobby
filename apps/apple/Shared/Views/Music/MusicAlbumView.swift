@@ -17,41 +17,45 @@ struct MusicAlbumView: View {
     var body: some View {
         if let album = app.music.album(albumID) {
             let tracks = app.music.tracks(ofAlbum: album.id)
-            GeometryReader { proxy in
-                let width = min(proxy.size.width, 1280)
-                let margin = TileMetrics.margin(sizeClass)
-                let room = max(0, width - 2 * margin)
-                let wideHeader = room >= 560 && !typeSize.isAccessibilitySize
-                let twoColumns = room >= 750 && !typeSize.isAccessibilitySize
-                let backdrop = wideHeader && !reduceTransparency && contrast == .standard ? album.coverId : nil
-                ScrollView {
-                    VStack(alignment: .leading, spacing: AppTheme.Space.l) {
-                        hero(album: album, tracks: tracks, width: room, isWide: wideHeader)
-                            .padding(.horizontal, margin)
-                            .padding(.top, AppTheme.Space.l)
-                            .padding(.bottom, AppTheme.Space.l)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
-                        let layout = twoColumns
-                            ? AnyLayout(HStackLayout(alignment: .top, spacing: AppTheme.Space.l))
-                            : AnyLayout(VStackLayout(alignment: .leading, spacing: AppTheme.Space.l))
-                        layout {
-                            trackList(album: album, tracks: tracks)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            AlbumInformation(album: album, tracks: tracks)
-                                .frame(width: twoColumns ? min(290, room * 0.29) : nil)
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .topLeading) {
+                    GeometryReader { proxy in
+                        let width = min(proxy.size.width, 1280)
+                        let margin = TileMetrics.margin(sizeClass)
+                        let room = max(0, width - 2 * margin)
+                        let wideHeader = room >= 560 && !typeSize.isAccessibilitySize
+                        let twoColumns = room >= 750 && !typeSize.isAccessibilitySize
+                        let backdrop = wideHeader && !reduceTransparency && contrast == .standard ? album.coverId : nil
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: AppTheme.Space.l) {
+                                hero(album: album, tracks: tracks, width: room, isWide: wideHeader)
+                                    .padding(.horizontal, margin)
+                                    .padding(.top, AppTheme.Space.l)
+                                    .padding(.bottom, AppTheme.Space.l)
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
+                                let layout = twoColumns
+                                    ? AnyLayout(HStackLayout(alignment: .top, spacing: AppTheme.Space.l))
+                                    : AnyLayout(VStackLayout(alignment: .leading, spacing: AppTheme.Space.l))
+                                layout {
+                                    trackList(album: album, tracks: tracks)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    AlbumInformation(album: album, tracks: tracks)
+                                        .frame(width: twoColumns ? min(290, room * 0.29) : nil)
+                                }
+                                .padding(.horizontal, margin)
+                            }
+                            .padding(.bottom, AppTheme.Space.xl)
+                            .frame(width: width, alignment: .leading)
                         }
-                        .padding(.horizontal, margin)
+                        .defaultScrollAnchor(.topLeading, for: .alignment)
+                        .contentMargins(.horizontal, 0, for: .scrollContent)
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                        .clipped()
+                        .musicArtworkUnderToolbar(backdrop, width: width, height: heroHeight + proxy.safeAreaInsets.top,
+                                                  isNearTop: $isNearTop)
                     }
-                    .padding(.bottom, AppTheme.Space.xl)
-                    .frame(width: width, alignment: .leading)
                 }
-                .defaultScrollAnchor(.topLeading, for: .alignment)
-                .contentMargins(.horizontal, 0, for: .scrollContent)
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                .clipped()
-                .musicArtworkUnderToolbar(backdrop, width: width, height: heroHeight + proxy.safeAreaInsets.top,
-                                          isNearTop: $isNearTop)
-            }
             .artworkBackground(album.coverId.map(Artwork.musicCover), muted: true)
             .navigationTitle(sizeClass == .compact ? "" : album.title)
             .accessibilityIdentifier("music.albumPage")
@@ -200,6 +204,15 @@ extension View {
     /// The artwork fills the top inset separately from the scroll view's layout.
     func musicArtworkUnderToolbar(_ cover: String?, width: CGFloat, height: CGFloat, isNearTop: Binding<Bool>) -> some View {
         self
+            .mask {
+                VStack(spacing: 0) {
+                    if cover != nil && !isNearTop.wrappedValue {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                            .frame(height: AppTheme.Space.l)
+                    }
+                    Rectangle()
+                }
+            }
             .background {
                 if let cover {
                     GeometryReader { _ in
@@ -208,12 +221,11 @@ extension View {
                             .frame(maxWidth: .infinity, alignment: .top)
                     }
                     .ignoresSafeArea(edges: .top)
-                    .opacity(isNearTop.wrappedValue ? 1 : 0)
                 }
             }
-            .clearTop(cover != nil && isNearTop.wrappedValue)
+            .clearTop(cover != nil)
             .onScrollGeometryChange(for: Bool.self) {
-                $0.contentOffset.y + $0.contentInsets.top < 120
+                $0.contentOffset.y + $0.contentInsets.top < 6
             } action: { _, atTop in
                 isNearTop.wrappedValue = atTop
             }

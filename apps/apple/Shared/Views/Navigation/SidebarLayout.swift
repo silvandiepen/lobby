@@ -108,6 +108,7 @@ struct SidebarLayout: View {
                 #endif
                 .lobbyDestinations()
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .nowPlayingBar()
             .opensFromTiles()
         }
