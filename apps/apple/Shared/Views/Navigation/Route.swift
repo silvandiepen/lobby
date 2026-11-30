@@ -50,6 +50,7 @@ enum Route: Hashable, Sendable {
     case music(MusicSection)
     case musicAlbum(String)
     case musicArtist(String)
+    case musicBrowse(MusicBrowseFilter)
     case musicBook(String)
     case musicPlaylist(String)
     /// A person from search, by TMDB's id: their titles here, then elsewhere.
@@ -58,7 +59,7 @@ enum Route: Hashable, Sendable {
 
 /// The places of the music.
 enum MusicSection: String, CaseIterable, Hashable, Sendable {
-    case home, artists, albums, songs, books, kids, playlists, favourites
+    case home, artists, albums, songs, genres, books, kids, playlists, favourites
 
     /// The places to list: "For Kids" only while a folder marked for the children has music.
     static func shown(in catalogue: MusicCatalogue) -> [MusicSection] {
@@ -71,6 +72,7 @@ enum MusicSection: String, CaseIterable, Hashable, Sendable {
         case .artists: "Artists"
         case .albums: "Albums"
         case .songs: "Songs"
+        case .genres: "Genres"
         case .books: "Stories"
         case .kids: "For Kids"
         case .playlists: "Playlists"
@@ -84,6 +86,7 @@ enum MusicSection: String, CaseIterable, Hashable, Sendable {
         case .artists: AppSymbol.artists
         case .albums: AppSymbol.albums
         case .songs: AppSymbol.songs
+        case .genres: "tag"
         case .books: AppSymbol.audiobooks
         case .kids: AppSymbol.kids
         case .playlists: AppSymbol.playlists
@@ -166,6 +169,8 @@ struct RouteView: View {
             MusicAlbumView(albumID: id)
         case .musicArtist(let id):
             MusicArtistView(artistID: id)
+        case .musicBrowse(let filter):
+            MusicBrowseResultsView(filter: filter)
         case .musicBook(let id):
             MusicBookView(bookID: id)
         case .musicPlaylist(let id):
