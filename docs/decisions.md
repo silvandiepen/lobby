@@ -861,3 +861,9 @@ lists genre tags and decades present in the visible music catalogue, plus preset
 match both a year range and an explicit set of genre tags. Track tags take precedence, with
 album tags supplying a missing genre or year. An album can also appear because a song on it
 matches. Audiobooks do not contribute to the filters. No server changes are required.
+
+**Artists.** The directory groups by the catalogue's sort name, so The Beatles appears under B.
+Names beginning with a number or symbol share a # section. Search matches display or sort names
+without requiring accents or matching case. A starting letter and one genre, decade or preset
+can be applied together. Music filters use matching album credits and song credits, including
+guest artists and artists with loose tracks.
