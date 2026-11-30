@@ -100,7 +100,7 @@ struct KidsStoriesPage: View {
             if onlyListening {
                 KidsDoorMark(size: 44)
             }
-            Text(onlyListening ? "Time to listen" : "Stories")
+            Text(onlyListening ? "Time to listen" : "Listen")
                 .kidsHeading(onlyListening ? 34 : 42)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)

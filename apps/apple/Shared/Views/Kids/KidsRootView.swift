@@ -7,6 +7,8 @@ import SwiftUI
 struct KidsRootView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.motion) private var motion
+    @State private var openedWatch = false
+
     var body: some View {
         // When and what: resting, listening or asking shows no library at all.
         let screen = app.kidsControl.screen
@@ -29,11 +31,24 @@ struct KidsRootView: View {
     private var library: some View {
         @Bindable var app = app
         let sections = app.kidsSections
-        // Stories go when listening does: Home is there always.
-        let section = sections.contains(app.kidsSection) ? app.kidsSection : .home
+        let video = !app.kidsLibrary.movies.isEmpty || !app.kidsLibrary.series.isEmpty
+        let audio = sections.contains(.stories) && (!app.kidsMusic.books.isEmpty || !app.kidsMusic.albums.isEmpty)
+        let selected = sections.contains(app.kidsSection) ? app.kidsSection : .home
+        let section = selected == .home && !video && audio ? .stories : selected
+        let choosing = section == .home && video && audio && !openedWatch
+        let selection = Binding(get: { section }, set: { next in
+            openedWatch = false
+            app.kidsSection = next
+        })
         return NavigationStack(path: $app.kidsPath) {
             Group {
-                if section == .stories {
+                if choosing {
+                    KidsHomeChoice {
+                        withAnimation(motion.animation(.section)) { openedWatch = true }
+                    } listen: {
+                        app.kidsSection = .stories
+                    }
+                } else if section == .stories {
                     KidsStoriesPage()
                 } else {
                     KidsSectionView(section: section)
@@ -43,7 +58,7 @@ struct KidsRootView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: AppTheme.Space.s) {
                         KidsListeningBar()
-                        KidsTabBar(sections: sections, selection: $app.kidsSection)
+                        KidsTabBar(sections: sections, selection: selection)
                     }
                     .animation(motion.animation(.open), value: app.music.player.isActive)
                 }
@@ -56,6 +71,7 @@ struct KidsRootView: View {
                 #endif
         }
         .opensFromTiles()
+        .onChange(of: app.activeProfile?.id) { openedWatch = false }
         .environment(\.lobbyIsPlayful, true)
         .sensoryFeedback(.selection, trigger: app.kidsSection)
         // Pages of deep colour, by day too: white words, light clock, dark glass.
@@ -166,6 +182,7 @@ private struct KidsTabBar: View {
 
     private func tab(_ section: KidsSection) -> some View {
         let isSelected = section == self.isSelected
+        let name = section == .stories ? "Listen" : section.name
         return Button {
             selection = section
         } label: {
@@ -174,7 +191,7 @@ private struct KidsTabBar: View {
                     .font(.system(size: symbolSize, weight: .semibold))
                     .frame(height: symbolSize * 1.15)
                     .foregroundStyle(isSelected ? KidsTheme.tab(section.theme) : KidsTheme.words)
-                Text(section.name)
+                Text(name)
                     .font((isWide ? Font.headline : .subheadline).weight(isSelected ? .bold : .semibold))
                     .foregroundStyle(KidsTheme.words)
                     .lineLimit(1)
@@ -192,11 +209,11 @@ private struct KidsTabBar: View {
         }
         .buttonStyle(.lobbyPill)
         .frame(maxWidth: tabWidth)
-        .accessibilityLabel(section.name)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("kids.tab.\(section.rawValue)")
         .accessibilityShowsLargeContentViewer {
-            Label(section.name, systemImage: section.symbol)
+            Label(name, systemImage: section.symbol)
         }
     }
 }

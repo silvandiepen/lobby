@@ -165,7 +165,7 @@ final class InPlaceUITests: LobbyUITestCase {
 
     // MARK: The kids overview
 
-    /// The kids Home separates Watch from Listen. Only listening shows only sound. With `build/inplace-look.json`, a picture of each.
+    /// The kids Home offers separate Watch and Listen pages. Only listening shows only sound. With `build/inplace-look.json`, a picture of each.
     func testTheKidsOverviewHasItsRows() async throws {
         let servers = try TestServers.load()
         XCUIDevice.shared.appearance = .dark
@@ -186,21 +186,19 @@ final class InPlaceUITests: LobbyUITestCase {
             waitFor(app.buttons["profile.Kids"], "The viewer picker").tap()
             if mode == "everything" {
                 waitFor(app.buttons["kids.tab.home"], "The kids Home", timeout: 60)
+                waitFor(app.buttons["kids.choose.watch"], "Watch choice").tap()
                 let watch = waitFor(element("kids.home.watch"), "The Watch group", timeout: 60)
                 let newVideos = watch.descendants(matching: .any).matching(identifier: "kids.row.New to Watch").firstMatch
                 waitFor(newVideos, "New video in Watch")
                 XCTAssertTrue(scrolledToExists("kids.categories"), "Video categories are visible under Watch.")
                 XCTAssertTrue(watch.descendants(matching: .any).matching(identifier: "kids.categories").firstMatch.exists)
-                XCTAssertTrue(scrolledToExists("kids.home.listen"), "The Listen group")
-                XCTAssertTrue(scrolledToExists("kids.row.Stories"), "The Stories row")
+                XCTAssertFalse(element("kids.row.Music Albums").exists, "Video has its own home.")
                 try await shoot(prefix)
-                XCTAssertTrue(scrolledToExists("kids.row.Music Albums"), "The Music Albums row")
-                try await shoot("\(prefix)-more")
-                // See all opens a grid of the same big tiles.
-                let seeAll = scrolledToButton("kids.seeAll.Stories")
-                seeAll.tap()
-                waitFor(element("kids.listing.stories"), "The stories grid")
-                waitFor(element("kids.story.The Lighthouse Keeper's Cat"), "A story in the grid")
+                app.buttons["kids.tab.home"].tap()
+                waitFor(app.buttons["kids.choose.listen"], "Listen choice").tap()
+                waitFor(element("kids.stories"), "The Listen home")
+                XCTAssertFalse(element("kids.home.watch").exists, "Listening has its own home.")
+                waitFor(element("kids.story.The Lighthouse Keeper's Cat"), "A story on Listen")
                 try await shoot("\(prefix)-see-all")
             } else {
                 waitFor(element("kids.listening"), "Time to listen", timeout: 60)

@@ -72,12 +72,8 @@ struct KidsSectionView: View {
     @ViewBuilder
     private func homeSections(_ library: KidsLibrary, cards: [ContinueCard], room: CGFloat) -> some View {
         let videos = app.kidsEntries(of: .newVideos)
-        let stories = app.kidsEntries(of: .stories)
-        let albums = app.kidsEntries(of: .albums)
-        let begun = app.kidsContinueListening
         let canWatch = app.kidsControl.screen.showsFilms
         let hasVideo = canWatch && (!videos.isEmpty || !cards.isEmpty || !library.favourites.isEmpty)
-        let hasAudio = !stories.isEmpty || !albums.isEmpty || !begun.isEmpty
         let width: CGFloat = isWide ? 210 : 172
 
         if hasVideo {
@@ -111,18 +107,7 @@ struct KidsSectionView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("kids.home.watch")
         }
-        if hasAudio {
-            VStack(alignment: .leading, spacing: KidsTheme.gap + 10) {
-                KidsRowTitle(title: "Listen", symbol: "headphones", tint: .stories, isGroup: true)
-                    .padding(.horizontal, KidsTheme.margin)
-                if !begun.isEmpty { KidsKeepListeningRow(books: begun, room: room, isWide: isWide) }
-                shelf(.stories, entries: stories, width: width)
-                shelf(.albums, entries: albums, width: width)
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("kids.home.listen")
-        }
-        if !hasVideo && !hasAudio { nothing }
+        if !hasVideo { nothing }
     }
 
     @ViewBuilder

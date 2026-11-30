@@ -350,10 +350,11 @@ household's audiobooks are **Stories** in the apps (D-067).
   (headphones) after Home, on iPhone, iPad and Mac, and a **Stories** place in the TV's sidebar. In
   **Only listening** that page is all the kids screens are: "Time to listen", with the child's
   picture at the top. On Apple TV, use the child's own page or Stories.
-- **Kids Home on iPhone, iPad and Mac** puts **Watch** first when the child can watch video.
-  **New to Watch**, **Video Categories**, seasonal films and favourites are part of Watch.
-  **Listen** has **Keep Listening**, **Stories** and **Music Albums**. All rows use only the
-  titles the child may access and carry an icon. **See all** opens the corresponding list.
+- **Kids Home on iPhone, iPad and Mac** offers **Watch** and **Listen** when both are available.
+  **Watch** has **New to Watch**, **Video Categories**, seasonal films and favourites. **Listen**
+  has **Keep Listening**, **New to Listen**, **Stories** and **Music Albums**. The Home button
+  returns to the choice. If there is only one activity, its page opens directly. The section
+  icons help children distinguish the activities, and **See all** opens the corresponding list.
 - **The listening page** starts with Keep listening, which resumes stories already begun. On
   iPhone, iPad and Mac, **New to Listen** follows when there is newly added audio. Then come
   Stories, with covers and listening progress, and **Music Albums**, which play at once. Apple TV keeps the
