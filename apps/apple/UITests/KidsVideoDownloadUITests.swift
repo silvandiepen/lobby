@@ -8,6 +8,7 @@ final class KidsVideoDownloadUITests: LobbyUITestCase {
         guard try await manager.setKids(["allowedGroupIds": try await manager.groupIDs()], ofViewer: "Kids") else {
             throw XCTSkip("This Lobby Server does not know kids viewers yet.")
         }
+        try await manager.setKidsMode("everything", ofViewer: "Kids")
         addTeardownBlock {
             try await manager.removeOtherDevices()
             _ = try await manager.setKids(nil, ofViewer: "Kids")
@@ -33,6 +34,7 @@ final class KidsVideoDownloadUITests: LobbyUITestCase {
         guard try await manager.setKids(["allowedGroupIds": try await manager.groupIDs()], ofViewer: "Kids") else {
             throw XCTSkip("This Lobby Server does not know kids viewers yet.")
         }
+        try await manager.setKidsMode("everything", ofViewer: "Kids")
         addTeardownBlock {
             try await manager.removeOtherDevices()
             _ = try await manager.setKids(nil, ofViewer: "Kids")
