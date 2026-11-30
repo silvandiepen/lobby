@@ -19,6 +19,7 @@ struct BrowseView<Choices: View>: View {
     @Environment(\.motion) private var motion
     @State private var banner = BannerState()
     @State private var titleIsAway = false
+    @State private var sectionsArePinned = false
     /// Of a category with others inside it: the one shown under the banner. nil: all of it.
     @State private var section: String?
 
@@ -40,6 +41,7 @@ struct BrowseView<Choices: View>: View {
             let inset = proxy.safeAreaInsets.top
             let height = page.banner.isEmpty
                 ? 0 : BannerView.height(in: proxy.size, topInset: inset, isCompact: isCompact)
+            let pinInset = page.banner.isEmpty ? 0 : inset
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if page.banner.isEmpty {
@@ -49,20 +51,19 @@ struct BrowseView<Choices: View>: View {
                             state: banner, size: CGSize(width: proxy.size.width, height: height), topInset: inset,
                             look: look)
                     }
-                    LazyVStack(alignment: .leading, spacing: AppTheme.Space.shelf) {
+                    LazyVStack(alignment: .leading, spacing: AppTheme.Space.shelf, pinnedViews: .sectionHeaders) {
                         choices
                         ConnectivityNotice()
                         if scope == .home, isRoot { KidsRightNowRow() }
-                        if !page.sections.isEmpty {
-                            SectionChips(sections: page.sections, selection: $section)
+                        if page.sections.isEmpty {
+                            shelves(shown, selection: chosen)
+                        } else {
+                            Section {
+                                shelves(shown, selection: chosen)
+                            } header: {
+                                sectionBar(page.sections, pinInset: pinInset)
+                            }
                         }
-                        BrowseRows(scope: scope, page: shown, listening: scope == .home)
-                            .id(chosen)
-                        if scope == .home {
-                            StoryShelf()
-                        }
-                        BrowseGrid(scope: scope, items: shown.all, hasRows: !shown.rows.isEmpty)
-                            .id(chosen)
                     }
                     .padding(.top, page.banner.isEmpty ? AppTheme.Space.l : isCompact ? AppTheme.Space.xs : 0)
                 }
@@ -86,6 +87,33 @@ struct BrowseView<Choices: View>: View {
         .id(scope)
         .navigationTitle(title)
         .modifier(BrowseBar(title: title, look: look, isPlain: isCompact && isRoot, hasBanner: !page.banner.isEmpty, titleIsAway: titleIsAway || page.banner.isEmpty))
+    }
+
+    @ViewBuilder
+    private func shelves(_ page: BrowsePage, selection: String?) -> some View {
+        BrowseRows(scope: scope, page: page, listening: scope == .home)
+            .id(selection)
+        if scope == .home { StoryShelf() }
+        BrowseGrid(scope: scope, items: page.all, hasRows: !page.rows.isEmpty)
+            .id(selection)
+    }
+
+    private func sectionBar(_ sections: [CategoryShelf], pinInset: CGFloat) -> some View {
+        SectionChips(sections: sections, selection: $section)
+            .padding(.vertical, AppTheme.Space.s)
+            .background {
+                if sectionsArePinned {
+                    Rectangle().fill(.regularMaterial)
+                }
+            }
+            .onGeometryChange(for: Bool.self) {
+                $0.frame(in: .scrollView(axis: .vertical)).minY <= pinInset + 1
+            } action: { sectionsArePinned = $0 }
+            // Banners run under the toolbar. The pinned controls start just below it.
+            .visualEffect { view, geometry in
+                let y = geometry.frame(in: .scrollView(axis: .vertical)).minY
+                return view.offset(y: max(0, pinInset - y))
+            }
     }
 
     // MARK: Without a banner

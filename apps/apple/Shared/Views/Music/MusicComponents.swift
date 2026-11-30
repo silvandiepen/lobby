@@ -82,7 +82,10 @@ struct MusicTile: View {
 extension MusicTile {
     init(album: MusicAlbum, width: CGFloat, music: MusicModel) {
         self.init(
-            title: album.title, subtitle: album.artistCredit, coverID: album.coverId, width: width, symbol: AppSymbol.albums,
+            title: album.title,
+            subtitle: [album.artistCredit.isEmpty ? nil : album.artistCredit, album.year.map(String.init)]
+                .compactMap { $0 }.joined(separator: " · "),
+            coverID: album.coverId, width: width, symbol: AppSymbol.albums,
             isDownloaded: music.downloadState(of: album.id) == .done)
     }
 
@@ -135,6 +138,12 @@ struct MusicTrackRow: View {
     /// The number on the sleeve, in an album; nil shows the cover.
     var number: Int? = nil
     var showsArtist = true
+    var inAlbum = false
+    var displayTitle: String? = nil
+
+    static let numberWidth: CGFloat = 28
+    static let timeWidth: CGFloat = 56
+    static let menuWidth: CGFloat = 32
     var action: () -> Void
 
     @Environment(AppModel.self) private var app
@@ -162,13 +171,13 @@ struct MusicTrackRow: View {
                                 }
                             }
                             .font(.subheadline.monospacedDigit())
-                            .frame(width: 28)
+                            .frame(width: Self.numberWidth)
                         } else {
                             MusicCover(coverID: music.wholeCatalogue.coverID(of: track), size: 44, radius: 6)
                         }
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(track.title)
+                        Text(displayTitle ?? track.title)
                             .font(.body)
                             .foregroundStyle(isCurrent ? Color.lobbyAccent(scheme) : .primary)
                             .lineLimit(1)
@@ -186,10 +195,11 @@ struct MusicTrackRow: View {
                             .foregroundStyle(Color.lobbyAccent(scheme))
                             .accessibilityLabel("Favourite")
                     }
-                    if let ms = track.durationMs {
-                        Text(MusicTime.short(ms))
+                    if inAlbum || track.durationMs != nil {
+                        Text(track.durationMs.map(MusicTime.short) ?? "–")
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(.lobbySecondary)
+                            .frame(width: inAlbum ? Self.timeWidth : nil, alignment: .trailing)
                     }
                 }
                 .padding(.vertical, AppTheme.Space.xs)
@@ -205,12 +215,19 @@ struct MusicTrackRow: View {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.lobbySecondary)
-                    .frame(width: 32, height: 32)
+                    .frame(width: Self.menuWidth, height: Self.menuWidth)
                     .contentShape(Rectangle())
             }
             .menuStyle(.button)
             .buttonStyle(.lobbyIcon)
-            .accessibilityLabel("More for \(track.title)")
+            .accessibilityLabel("More for \(displayTitle ?? track.title)")
+        }
+        .padding(.horizontal, inAlbum ? AppTheme.Space.s : 0)
+        .background {
+            if inAlbum && isCurrent {
+                RoundedRectangle(cornerRadius: AppTheme.Radius.control)
+                    .fill(Color.lobbySelection(scheme))
+            }
         }
         .contextMenu { MusicTrackMenu(tracks: [track]) }
     }
@@ -405,89 +422,15 @@ private struct RoutePicker: View {
 }
 #endif
 
-/// What plays, at the foot of every page: tap for the full player.
-struct MiniPlayer: View {
-    @Environment(AppModel.self) private var app
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.motion) private var motion
-
-    var body: some View {
-        let player = app.music.player
-        if let track = player.currentTrack {
-            HStack(spacing: AppTheme.Space.m) {
-                Button {
-                    app.openPlayer()
-                } label: {
-                    HStack(spacing: AppTheme.Space.m) {
-                        MusicCover(coverID: player.currentCoverID, size: 42, radius: 8)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(track.title)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
-                            // A story of one file is its own title: who reads it says more.
-                            Text(player.book.map { $0.title == track.title ? $0.credit ?? $0.title : $0.title } ?? track.artistCredit)
-                                .font(.caption)
-                                .foregroundStyle(.lobbySecondary)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.lobbyRow)
-                .accessibilityLabel("Now playing: \(track.title), \(track.artistCredit)")
-                .accessibilityHint("Opens the player")
-                .accessibilityIdentifier("music.mini")
-
-                Button {
-                    player.togglePlay()
-                } label: {
-                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.title3)
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 40, height: 40)
-                }
-                .buttonStyle(.lobbyIcon)
-                .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
-                .accessibilityIdentifier("music.mini.play")
-
-                Button {
-                    player.book == nil ? player.next() : player.skip(by: 30)
-                } label: {
-                    Image(systemName: player.book == nil ? "forward.fill" : "goforward.30")
-                        .font(.title3)
-                        .frame(width: 40, height: 40)
-                }
-                .buttonStyle(.lobbyIcon)
-                .accessibilityLabel(player.book == nil ? "Next" : "Forward 30 seconds")
-            }
-            .foregroundStyle(.primary)
-            .padding(.leading, AppTheme.Space.s)
-            .padding(.trailing, AppTheme.Space.xs)
-            .padding(.vertical, AppTheme.Space.s)
-            .overlay(alignment: .bottom) {
-                if player.duration > 0 {
-                    ProgressBar(fraction: min(1, player.elapsed / player.duration), track: .clear, fill: .lobbyAccent(scheme), height: 2)
-                        .padding(.horizontal, AppTheme.Space.m)
-                }
-            }
-            .lobbyPanel(cornerRadius: AppTheme.Radius.card)
-            .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-            .padding(.horizontal, AppTheme.Space.s)
-            .padding(.bottom, AppTheme.Space.xs)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-    }
-}
-
 extension View {
     /// The mini player at the foot of the page while something plays.
-    func musicMiniPlayer() -> some View {
-        modifier(MiniPlayerInset())
+    func musicMiniPlayer(path: Binding<[Route]>? = nil) -> some View {
+        modifier(MiniPlayerInset(path: path))
     }
 }
 
 private struct MiniPlayerInset: ViewModifier {
+    let path: Binding<[Route]>?
     @Environment(AppModel.self) private var app
     @Environment(\.motion) private var motion
 
@@ -499,10 +442,16 @@ private struct MiniPlayerInset: ViewModifier {
                         // Lobby Server plays it on a speaker: the same bar, as its remote.
                         SpeakerMiniPlayer(speaker: speaker)
                     } else {
-                        MiniPlayer()
+                        MiniPlayer { route in
+                            if let path {
+                                if path.wrappedValue.last != route { path.wrappedValue.append(route) }
+                            } else if app.libraryPath.last != route {
+                                app.libraryPath.append(route)
+                            }
+                        }
                     }
                 }
-                .frame(maxWidth: AppTheme.listWidth)
+                .frame(maxWidth: .infinity)
                 .animation(motion.animation(.open), value: app.music.player.isActive)
                 .animation(motion.animation(.open), value: app.remote.speakerPlaying?.id)
             }
@@ -510,7 +459,7 @@ private struct MiniPlayerInset: ViewModifier {
 }
 
 extension View {
-    /// The full player, over everything, when the mini player is tapped.
+    /// The full player, over everything, from the dedicated player controls.
     func musicPlayerSheet() -> some View {
         modifier(MusicPlayerSheet())
     }
@@ -527,7 +476,7 @@ private struct MusicPlayerSheet: ViewModifier {
         let kids = Binding(get: { player.showsNowPlaying && forKids }, set: { player.showsNowPlaying = $0 })
         content
             .sheet(isPresented: grownUps) {
-                NowPlayingView()
+                NowPlayingView(showsQueue: player.showsNowPlayingQueue)
                     .environment(app)
                     #if os(iOS)
                     .presentationDragIndicator(.visible)

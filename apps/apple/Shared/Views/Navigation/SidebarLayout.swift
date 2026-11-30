@@ -77,25 +77,14 @@ struct SidebarLayout: View {
                 Section {
                     row(.downloads, "Downloads", AppSymbol.downloads)
                 }
-                if app.isManager {
-                    Section {
-                        row(.manage, "Devices and Viewers", AppSymbol.devices)
-                        if app.isOwnerManager {
-                            row(.categories, "Categories", AppSymbol.categories)
-                        }
-                    } header: {
-                        Text("Household")
-                            .foregroundStyle(.lobbySecondary)
-                    }
-                }
+
             }
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
             .background(sidebarColor.ignoresSafeArea().animation(motion.moves ? .easeInOut(duration: 0.6) : nil, value: tint.palette))
             .navigationTitle("Lobby")
             #if os(macOS)
-            // Wide enough for "Devices and Viewers" and the category names; it can be dragged
-            // wider, and the window keeps where it was left.
+            // Enough room for category names. The window keeps the chosen width.
             .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 400)
             #endif
             .toolbar {
@@ -104,25 +93,16 @@ struct SidebarLayout: View {
                 }
             }
         } detail: {
-            NavigationStack(path: $app.libraryPath) {
-                Group {
-                    if !query.trimmingCharacters(in: .whitespaces).isEmpty || app.isSearching {
-                        SearchResultsView(query: $app.searchText)
-                            .navigationTitle("Search")
-                    } else {
-                        // Another place in the sidebar is another page.
-                        root.modifier(SectionChange(section: app.sidebarSelection ?? .library))
-                    }
-                }
-                #if os(macOS)
-                .returns(isInFront: app.libraryPath.isEmpty)
-                #endif
-                .musicMiniPlayer()
-                .lobbyDestinations(pagesShowTheMiniPlayer: true)
+            #if os(macOS)
+            GeometryReader { pane in
+                detail(query: query)
+                    .frame(width: pane.size.width, height: pane.size.height, alignment: .topLeading)
             }
-            .nowPlayingBar()
-            .opensFromTiles()
+            #else
+            detail(query: query)
+            #endif
         }
+        .musicMiniPlayer()
         .environment(tint)
         .lobbySearch(text: $app.searchText, isSearching: $app.isSearching, prompt: app.music.isAvailable ? "Films, series and music" : "Films and series")
         .onChange(of: app.searchText) {
@@ -166,6 +146,28 @@ struct SidebarLayout: View {
         } message: {
             Text(arranging?.problem ?? "")
         }
+    }
+
+    private func detail(query: String) -> some View {
+        @Bindable var appBindable = app
+        return NavigationStack(path: $appBindable.libraryPath) {
+            Group {
+                if !query.trimmingCharacters(in: .whitespaces).isEmpty || app.isSearching {
+                    SearchResultsView(query: $appBindable.searchText)
+                        .navigationTitle("Search")
+                } else {
+                    // Another place in the sidebar is another page.
+                    root.modifier(SectionChange(section: app.sidebarSelection ?? .library))
+                }
+            }
+            #if os(macOS)
+            .returns(isInFront: app.libraryPath.isEmpty)
+            #endif
+            .lobbyDestinations()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .nowPlayingBar()
+        .opensFromTiles()
     }
 
     /// The id under which the main library's own categories fold.

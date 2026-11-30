@@ -17,8 +17,6 @@ struct SettingsAudience: Equatable, Sendable {
     var offersPlayback = true
     var offersSubtitles = true
     var offersSkipping = true
-    /// The app's sidebar has Categories itself (the Mac).
-    var sidebarHasCategories = false
     /// The server still waits for its first setup.
     var needsSetup = false
 
@@ -203,7 +201,7 @@ enum SettingsPage: String, CaseIterable, Hashable, Sendable, Identifiable {
         case .servers: return true
         case .devices, .viewers, .kids: return audience.isConnected && audience.isHouseholdManager
         case .householdStats: return audience.isConnected && audience.isHouseholdManager && audience.level == .householdAdmin
-        case .categories: return audience.isConnected && audience.isServerAdmin && !audience.sidebarHasCategories
+        case .categories: return audience.isConnected && audience.isServerAdmin
         case .serverGeneral, .libraryFolders, .imports, .matching, .converting, .appleTVs, .speakers, .away, .households,
             .statistics, .backups, .advanced:
             return audience.isConnected && audience.isServerAdmin

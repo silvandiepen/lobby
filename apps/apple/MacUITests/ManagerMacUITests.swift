@@ -20,8 +20,8 @@ final class ManagerMacUITests: MacUITestCase {
         app.buttons["profile.save"].click()
         waitFor(app.buttons["profile.Tester"], "The new viewer").click()
 
-        // The manager's page is in the sidebar, and has a key.
-        waitFor(element("sidebar.Devices and Viewers"), "The manager's page in the sidebar")
+        waitFor(element("sidebar.Movies"), "The library sidebar")
+        XCTAssertFalse(element("sidebar.Devices and Viewers").exists)
         app.typeKey("5", modifierFlags: .command)
         waitFor(app.textFields["manage.code"], "The code field")
         waitFor(element("manage.server"), "The server's status")
@@ -89,11 +89,11 @@ final class ManagerMacUITests: MacUITestCase {
         app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
         waitFor(app.buttons["profile.Layout Tester"], "The new viewer").click()
 
-        // The manager's page is visible at the default sidebar width.
-        let devices = waitFor(element("sidebar.Devices and Viewers"), "The manager's page in the sidebar")
-        XCTAssertTrue(devices.isHittable)
+        let movies = waitFor(element("sidebar.Movies"), "Movies in the sidebar")
+        XCTAssertTrue(movies.isHittable)
+        XCTAssertFalse(element("sidebar.Devices and Viewers").exists)
         let sidebarAttachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        sidebarAttachment.name = "mac-sidebar-devices"
+        sidebarAttachment.name = "mac-sidebar-library"
         sidebarAttachment.lifetime = .keepAlways
         self.add(sidebarAttachment)
 
@@ -105,7 +105,7 @@ final class ManagerMacUITests: MacUITestCase {
         XCTAssertGreaterThan(resizedWidth, startingWidth + 30)
         app.terminate()
         launch(namespace: "mac-ui-tests-manager-layout", clean: false)
-        waitFor(element("sidebar.Devices and Viewers"), "The manager's sidebar after relaunch")
+        waitFor(element("sidebar.Movies"), "The sidebar after relaunch")
         waitFor(splitter, "The restored sidebar divider")
         let restoredWidth = splitter.frame.midX - app.windows.firstMatch.frame.minX
         XCTAssertEqual(restoredWidth, resizedWidth, accuracy: 5)

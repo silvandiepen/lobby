@@ -5,11 +5,6 @@ extension AppModel {
     /// Who is in front of Settings, for `SettingsMap` to choose the pages.
     var settingsAudience: SettingsAudience {
         let profile = activeProfile
-        #if os(macOS)
-        let sidebarHasCategories = true
-        #else
-        let sidebarHasCategories = false
-        #endif
         return SettingsAudience(
             level: device?.level ?? .viewer,
             isGuest: isGuest,
@@ -19,7 +14,6 @@ extension AppModel {
             offersPlayback: offersPlaybackPreferences,
             offersSubtitles: offersSubtitlePreferences,
             offersSkipping: offersSkipPreferences,
-            sidebarHasCategories: sidebarHasCategories,
             needsSetup: serverSetup?.needed == true)
     }
 }

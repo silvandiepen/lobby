@@ -95,15 +95,18 @@ enum MusicSection: String, CaseIterable, Hashable, Sendable {
 #if !os(tvOS)
 extension View {
     /// Teaches a navigation stack to show the library's routes.
-    /// - Parameter pagesShowTheMiniPlayer: Every page it opens carries the mini player itself, where
-    ///   a split view's detail column does not pass the stack's own on to the pages.
-    func lobbyDestinations(pagesShowTheMiniPlayer: Bool = false) -> some View {
+    func lobbyDestinations() -> some View {
         navigationDestination(for: Route.self) { route in
-            if pagesShowTheMiniPlayer {
-                RouteView(route: route).opensPage(route).musicMiniPlayer()
-            } else {
+            #if os(macOS)
+            switch route {
+            case .musicAlbum, .musicArtist:
+                RouteView(route: route)
+            default:
                 RouteView(route: route).opensPage(route)
             }
+            #else
+            RouteView(route: route).opensPage(route)
+            #endif
         }
     }
 }

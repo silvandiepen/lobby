@@ -84,7 +84,7 @@ final class SettingsUITests: LobbyUITestCase {
     func testAServerAdminSeesEveryPage() async throws {
         try await openSettings(as: "manager")
         shoot("admin", "root")
-        let rows = Self.you + Self.device + Self.household + (isPad ? [] : [("settings.categories", "Categories")]) + Self.server + Self.about
+        let rows = Self.you + Self.device + Self.household + [("settings.categories", "Categories")] + Self.server + Self.about
         let required = Set((Self.device + Self.household + Self.server + Self.about).map(\.0))
         walk(rows, role: "admin", required: required)
     }

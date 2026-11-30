@@ -68,7 +68,7 @@ final class MusicWalkthrough: LobbyUITestCase {
                 waitFor(element("music.mini"), "The mini player")
                 try await shoot("album-playing")
             }
-            element("music.mini").tap()
+            app.buttons["music.mini.controls"].tap()
             waitFor(element("music.player.title"), "The full player")
             try await shoot("player")
             app.buttons["music.player.queue"].tap()

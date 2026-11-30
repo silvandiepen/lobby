@@ -54,7 +54,7 @@ struct TitlePage<Actions: View, Content: View>: View {
         }
         .staggersArrival()
         .artworkBackground(item.artwork.pageColours)
-        .modifier(TitleBar(title: item.title, titleIsAway: titleIsAway))
+        .modifier(TitleBar(title: item.title, artwork: item.artwork.poster, titleIsAway: titleIsAway))
     }
 
     static func heroHeight(in page: CGSize, topInset: CGFloat, isCompact: Bool) -> CGFloat {
@@ -162,30 +162,56 @@ private struct TitleHero<Actions: View>: View {
 /// The bar over the picture: its buttons, and the page's title once that has scrolled away.
 private struct TitleBar: ViewModifier {
     let title: String
+    let artwork: Artwork?
     let titleIsAway: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(PictureTitleToolbar(title: title, artwork: artwork, showsTitle: titleIsAway))
+            #if os(macOS)
+            .modifier(PictureToolbar(isOn: true))
+            #endif
+    }
+}
+
+struct PictureTitleToolbar: ViewModifier {
+    let title: String
+    let artwork: Artwork?
+    let showsTitle: Bool
     @Environment(\.motion) private var motion
 
     func body(content: Content) -> some View {
-        #if os(macOS)
         content
             .navigationTitle(title)
-            .modifier(PictureToolbar(isOn: true))
-        #else
-        content
+            #if os(macOS)
+            .toolbar(removing: .title)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(title)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .opacity(titleIsAway ? 1 : 0)
-                        .offset(y: titleIsAway || !motion.moves ? 0 : AppTheme.Space.s)
-                        .animation(motion.animation(.change), value: titleIsAway)
-                        // The page has its title already.
-                        .accessibilityHidden(true)
-                }
+                ToolbarItem(placement: .navigation) { label }
             }
+            #else
             .navigationBarTitleDisplayMode(.inline)
-        #endif
+            .toolbar {
+                ToolbarItem(placement: .principal) { label }
+            }
+            #endif
+    }
+
+    private var label: some View {
+        HStack(spacing: AppTheme.Space.s) {
+            if let artwork {
+                ArtworkView(artwork: artwork, width: 26) { Color.clear }
+                    .frame(width: 26, height: 26)
+                    .clipShape(.rect(cornerRadius: 5))
+            }
+            Text(title)
+                .font(.headline)
+                .lineLimit(1)
+        }
+        .opacity(showsTitle ? 1 : 0)
+        .offset(y: showsTitle || !motion.moves ? 0 : AppTheme.Space.xs)
+        .allowsHitTesting(false)
+        .accessibilityHidden(!showsTitle)
+        .animation(motion.animation(.change), value: showsTitle)
     }
 }
 
