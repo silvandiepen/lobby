@@ -113,12 +113,17 @@ private struct KidsDestination: View {
             }
         }
         .opensPage(route)
-        // What plays stays with the child on every page: the big bar, and a tap opens the player.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            KidsListeningBar()
-                .padding(.bottom, AppTheme.Space.s)
-                .animation(motion.animation(.open), value: app.music.player.isActive)
+            if !showsInlinePlayer {
+                KidsListeningBar()
+                    .padding(.bottom, AppTheme.Space.s)
+                    .animation(motion.animation(.open), value: app.music.player.isActive)
+            }
         }
+    }
+
+    private var showsInlinePlayer: Bool {
+        usesInlineKidsStoryPlayer && app.music.player.isActive && route.storyID != nil && route.storyID == app.music.player.book?.id
     }
 }
 

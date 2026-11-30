@@ -78,7 +78,12 @@ final class InPlaceUITests: LobbyUITestCase {
         let play = waitFor(app.buttons["kids.story.play"], "The story's page")
         play.tap()
 
-        waitFor(element("kids.nowPlaying"), "The kids bar")
+        if isPad {
+            waitFor(element("kids.player.position"), "The inline position")
+            XCTAssertFalse(element("kids.nowPlaying").exists)
+        } else {
+            waitFor(element("kids.nowPlaying"), "The kids bar")
+        }
         XCTAssertFalse(element("kids.player").exists, "Playing a story must not open the player.")
         XCTAssertTrue(app.buttons["kids.story.play"].exists, "Still on the story's page.")
         let paused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH 'Pause'"), object: app.buttons["kids.story.play"])
@@ -86,15 +91,27 @@ final class InPlaceUITests: LobbyUITestCase {
         try await shoot("kids-story-playing")
 
         play.tap()
-        let playFromBeginning = waitFor(app.buttons["kids.story.playFromBeginning"], "Play beside Resume")
+        let playFromBeginning = waitFor(app.buttons["kids.story.playFromBeginning"], "Start from Beginning beside Resume")
+        XCTAssertEqual(playFromBeginning.label, "Start from Beginning")
+        if isPad {
+            let position = element("kids.player.position")
+            let timeBeforeDrag = position.value as? String
+            position.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.1))
+                .press(forDuration: 0.1, thenDragTo: position.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.1)))
+            XCTAssertEqual(position.value as? String, timeBeforeDrag, "Dragging the timeline must not seek.")
+        }
         XCTAssertTrue(play.wait(for: \.label, toEqual: "Resume \(title)", timeout: 5))
         playFromBeginning.tap()
         XCTAssertTrue(play.wait(for: \.label, toEqual: "Pause \(title)", timeout: 5))
         XCTAssertFalse(element("kids.player").exists)
 
-        element("kids.nowPlaying").tap()
-        waitFor(element("kids.player"), "The kids player, from the bar")
-        waitFor(app.buttons["kids.player.sleep"], "The sleep timer stays in the kids player")
+        if !isPad {
+            element("kids.nowPlaying").tap()
+            waitFor(element("kids.player"), "The kids player, from the bar")
+            waitFor(app.buttons["kids.player.playFromBeginning"], "Restart in the full player")
+        }
+        XCTAssertFalse(app.sliders.firstMatch.exists, "The Kids timeline must not be a slider.")
+        waitFor(app.buttons["kids.player.sleep"], "The sleep timer stays with playback")
     }
 
     // MARK: The full players in both orientations
@@ -148,12 +165,15 @@ final class InPlaceUITests: LobbyUITestCase {
         waitFor(app.buttons["kids.tab.stories"], "The kids screens", timeout: 60).tap()
         waitFor(element("kids.story.The Brave Little Teapot"), "A kids story", timeout: 30).tap()
         waitFor(app.buttons["kids.story.play"], "The story's page").tap()
-        waitFor(element("kids.nowPlaying"), "The kids bar").tap()
+        if !isPad { waitFor(element("kids.nowPlaying"), "The kids bar").tap() }
+        let controls = isPad
+            ? ["kids.story.play", "kids.story.playFromBeginning", "kids.player.back", "kids.player.sleep"]
+            : ["kids.player.play", "kids.player.playFromBeginning", "kids.player.back", "kids.player.close", "kids.player.sleep"]
         for (name, orientation) in [("portrait", UIDeviceOrientation.portrait), ("landscape", .landscapeLeft)] {
             XCUIDevice.shared.orientation = orientation
             try await Task.sleep(for: .seconds(1))
             let window = app.windows.firstMatch.frame
-            for id in ["kids.player.play", "kids.player.back", "kids.player.close", "kids.player.sleep"] {
+            for id in controls {
                 waitFor(app.buttons[id].firstMatch, "\(id) in \(name)")
                 // The bar under the player has a play button of its own: the last is the player's.
                 let control = app.buttons.matching(identifier: id).allElementsBoundByIndex.last!

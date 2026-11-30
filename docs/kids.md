@@ -360,14 +360,15 @@ household's audiobooks are **Stories** in the apps (D-067).
   Stories page without the New audio row. "There is nothing to listen to yet." appears when
   there is nothing available.
 - **A story's page:** the cover large, the title, who reads it and how long it is, how much is
-  left, **Play** from the beginning beside **Resume** when there is progress, **Play again** after
+  left, **Start from Beginning** beside **Resume** when there is progress, **Play again** after
   finishing, **Pause** while it is playing on iPhone, iPad or Mac, **Say it**, and **Watch the film** when the
   library has a film of the same name that the child may see and the screens show films now. A
   film's page has **Listen to the story** the other way, while the child may listen.
 - **The player.** On iPhone, iPad and Mac, listening starts on the current page. The listening bar
-  shows what is playing and offers Play or Pause. Tap the bar to open the full player, including
-  its sleep timer. On Apple TV the full player opens as soon as listening starts. It shows the
-  cover, the title, "Read by …", how far the child has listened, and controls for play, pause, back
+  shows what is playing and offers Play or Pause. Tap the bar to open the full player. On iPad,
+  the active story page includes the player controls and sleep timer, so a child can use them on
+  the same page. On Apple TV the full player opens as soon as listening starts. It shows the
+  cover, the title, "Read by …", a read-only timeline, and controls for play, pause, back
   15 seconds and forward 30 seconds (previous and next for music). Use the moon to stop **when the
   story ends**, **in 15 minutes**, **in 30 minutes**, or **keep playing**.
 - **The child's own place in each story** is kept, as a grown-up's is (`/v1/music/profiles/{id}/
