@@ -110,7 +110,8 @@ class LobbyUITestCase: XCTestCase {
     /// Both hide their controls while a film plays. A tap on the picture, away from the
     /// buttons in its middle, brings them back.
     func showPlayerControls() {
-        if !playerCloseButton.exists {
+        let kidsTransport = element("kids.video.player").exists
+        if !playerCloseButton.exists || (kidsTransport && !app.staticTexts["player.elapsed"].exists) {
             app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         }
     }
