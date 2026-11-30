@@ -12,6 +12,7 @@ struct MusicSectionView: View {
         case .artists: MusicArtistsView()
         case .albums: MusicAlbumsView()
         case .songs: MusicSongsView()
+        case .genres: MusicBrowseView()
         case .books: MusicBooksView()
         case .kids: MusicKidsView()
         case .playlists: MusicPlaylistsView()
