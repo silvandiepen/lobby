@@ -165,13 +165,12 @@ final class InPlaceUITests: LobbyUITestCase {
 
     // MARK: The kids overview
 
-    /// The kids Home has its rows (New, Stories, Albums, each with See all), and in Only listening
-    /// only the sound. With `build/inplace-look.json`, a picture of each.
+    /// The kids Home offers separate Watch and Listen pages. Only listening shows only sound. With `build/inplace-look.json`, a picture of each.
     func testTheKidsOverviewHasItsRows() async throws {
         let servers = try TestServers.load()
         XCUIDevice.shared.appearance = .dark
         let manager = ManagerAPI(server: servers.paired)
-        guard try await manager.setKids([:], ofViewer: "Kids") else {
+        guard try await manager.setKids(["allowedGroupIds": try await manager.groupIDs()], ofViewer: "Kids") else {
             throw XCTSkip("This Lobby Server does not know kids viewers yet.")
         }
         addTeardownBlock {
@@ -187,19 +186,26 @@ final class InPlaceUITests: LobbyUITestCase {
             waitFor(app.buttons["profile.Kids"], "The viewer picker").tap()
             if mode == "everything" {
                 waitFor(app.buttons["kids.tab.home"], "The kids Home", timeout: 60)
-                waitFor(element("kids.row.Stories"), "The Stories row", timeout: 60)
+                waitFor(app.buttons["kids.choose.watch"], "Watch choice").tap()
+                let watch = waitFor(element("kids.home.watch"), "The Watch group", timeout: 60)
+                let newVideos = watch.descendants(matching: .any).matching(identifier: "kids.row.New to Watch").firstMatch
+                waitFor(newVideos, "New video in Watch")
+                XCTAssertTrue(scrolledToExists("kids.categories"), "Video categories are visible under Watch.")
+                XCTAssertTrue(watch.descendants(matching: .any).matching(identifier: "kids.categories").firstMatch.exists)
+                XCTAssertFalse(element("kids.row.Music Albums").exists, "Video has its own home.")
                 try await shoot(prefix)
-                XCTAssertTrue(element("kids.row.Albums").exists || scrolledToExists("kids.row.Albums"), "The Albums row")
-                try await shoot("\(prefix)-more")
-                // See all opens a grid of the same big tiles.
-                let seeAll = scrolledToButton("kids.seeAll.Stories")
-                seeAll.tap()
-                waitFor(element("kids.listing.stories"), "The stories grid")
-                waitFor(element("kids.story.The Brave Little Teapot"), "A story in the grid")
+                app.buttons["kids.tab.home"].tap()
+                waitFor(app.buttons["kids.choose.listen"], "Listen choice").tap()
+                waitFor(element("kids.stories"), "The Listen home")
+                XCTAssertFalse(element("kids.home.watch").exists, "Listening has its own home.")
+                waitFor(element("kids.story.The Lighthouse Keeper's Cat"), "A story on Listen")
                 try await shoot("\(prefix)-see-all")
             } else {
                 waitFor(element("kids.listening"), "Time to listen", timeout: 60)
                 XCTAssertFalse(app.buttons["kids.tab.movies"].exists, "No films in Only listening.")
+                XCTAssertFalse(element("kids.home.watch").exists)
+                XCTAssertFalse(element("kids.row.New to Watch").exists)
+                XCTAssertFalse(element("kids.categories").exists)
                 try await shoot(prefix)
             }
         }

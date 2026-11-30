@@ -32,7 +32,13 @@ final class KidsUITests: LobbyUITestCase {
             profile.tap()
         }
         waitFor(app.buttons["kids.tab.home"], "The kids screens")
+        enterWatchIfOffered()
         return servers
+    }
+
+    private func enterWatchIfOffered() {
+        let watch = app.buttons["kids.choose.watch"]
+        if watch.waitForExistence(timeout: 2) { watch.tap() }
     }
 
     private func everything() async throws -> [String: [String]] {
@@ -68,6 +74,7 @@ final class KidsUITests: LobbyUITestCase {
         app.buttons["kids.back"].tap()
 
         app.buttons["kids.tab.home"].tap()
+        enterWatchIfOffered()
         waitFor(app.buttons["kids.continue.The Long Test"], "The card to go on with")
         attachScreenshot("kids-home-continue")
 

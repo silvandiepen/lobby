@@ -5,7 +5,7 @@ import Testing
 
 @testable import Lobby
 
-/// What the kids overview's rows hold: what is new, newest first, across films, stories and albums.
+/// What the separate Kids video and listening shelves hold.
 @Suite struct KidsOverviewTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -25,24 +25,37 @@ import Testing
         MusicAlbum(id: id, title: id, artistCredit: "A", artistIds: [], trackCount: 1, durationMs: 60_000, addedAt: added)
     }
 
-    @Test func newIsTheNewestOfEverythingWithinTheWindow() {
-        let entries = KidsOverview.new(
-            titles: [film("Film", added: days(3))],
+    @Test func newAudioContainsOnlyRecentStoriesAndAlbums() {
+        let entries = KidsOverview.newAudio(
             books: [book("Old story", added: days(90)), book("New story", added: days(1))],
             albums: [album("Fresh album", added: days(10)), album("Old album", added: days(31))],
             now: now)
-        #expect(entries.map(\.id) == ["story:New story", "title:Film", "album:Fresh album"])
+        #expect(entries.map(\.id) == ["story:New story", "album:Fresh album"])
+    }
+
+    @Test func aSmallVideoLibraryStillHasANewRow() {
+        var library = KidsLibrary()
+        library.home = [film("Hero film", added: days(1))]
+        #expect(KidsOverview.newVideos(in: library).map(\.id) == ["title:Hero film"])
+
+        library.new = [film("Off the hero", added: days(2))]
+        #expect(KidsOverview.newVideos(in: library).map(\.id) == ["title:Off the hero"])
+
+        library.new = []
+        library.home = []
+        library.movies = [film("Already started", added: days(1))]
+        #expect(KidsOverview.newVideos(in: library).map(\.id) == ["title:Already started"])
     }
 
     @Test func aRowHoldsAtMostItsLengthAndSeeAllHoldsTheRest() {
         let books = (0..<20).map { book("b\($0)", added: days(Double($0) / 10)) }
-        #expect(KidsOverview.new(titles: [], books: books, albums: [], now: now).count == KidsOverview.rowLength)
-        #expect(KidsOverview.new(titles: [], books: books, albums: [], now: now, limit: nil).count == 20)
+        #expect(KidsOverview.newAudio(books: books, albums: [], now: now).count == KidsOverview.rowLength)
+        #expect(KidsOverview.newAudio(books: books, albums: [], now: now, limit: nil).count == 20)
         #expect(KidsOverview.stories(books).count == KidsOverview.rowLength)
         #expect(KidsOverview.stories(books, limit: nil).count == 20)
     }
 
     @Test func nothingNewIsAnEmptyRow() {
-        #expect(KidsOverview.new(titles: [], books: [book("b", added: days(400))], albums: [], now: now).isEmpty)
+        #expect(KidsOverview.newAudio(books: [book("b", added: days(400))], albums: [], now: now).isEmpty)
     }
 }

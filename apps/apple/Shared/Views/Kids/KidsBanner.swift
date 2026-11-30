@@ -199,12 +199,25 @@ struct KidsBackButton: View {
 /// The title of a row.
 struct KidsRowTitle: View {
     let title: String
+    var symbol = "rectangle.on.rectangle"
+    var tint: KidsTheme.Section = .movies
+    var isGroup = false
 
     var body: some View {
-        Text(title)
-            .font(.title2.weight(.bold))
-            .kidsWords()
-            .accessibilityAddTraits(.isHeader)
+        let color = KidsTheme.tab(tint)
+        let size: CGFloat = isGroup ? 44 : 36
+        HStack(spacing: AppTheme.Space.s) {
+            Image(systemName: symbol)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(color)
+                .frame(width: size, height: size)
+                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(isGroup ? .title.weight(.heavy) : .title2.weight(.bold))
+                .kidsWords()
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 }
 
@@ -214,10 +227,11 @@ struct KidsRow: View {
     let items: [Item]
     let width: CGFloat
     var onlyOnDevice = false
+    var symbol = "rectangle.on.rectangle"
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Space.m) {
-            KidsRowTitle(title: title)
+            KidsRowTitle(title: title, symbol: symbol)
                 .padding(.horizontal, KidsTheme.margin)
             ScrollView(.horizontal) {
                 // A dozen at most: all of them are there.
