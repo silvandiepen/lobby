@@ -45,6 +45,7 @@ interface ItemRow {
   kind: string;
   parent_id: string | null;
   chosen: string | null;
+  kids_friendly: number | null;
 }
 
 interface LinkRow {
@@ -137,7 +138,7 @@ export class KidsLimits {
     const known = this.views.get(profileId);
     if (known?.key === key) return known.view;
     const own = this.compute(profileId, readKids(json));
-    const view = scope === null ? own : both(own, this.compute("", readKids(scope)));
+    const view = scope === null ? own : both(own, this.compute("", readKids(scope), false));
     this.views.set(profileId, { key, view });
     return view;
   }
@@ -158,7 +159,7 @@ export class KidsLimits {
     const key = `${this.stamp()} ${scope}`;
     const known = this.views.get(id);
     if (known?.key === key) return known.view;
-    const view = { ...this.compute(id, readKids(scope)), kind: "household" as const };
+    const view = { ...this.compute(id, readKids(scope), false), kind: "household" as const };
     this.views.set(id, { key, view });
     return view;
   }
@@ -247,7 +248,7 @@ export class KidsLimits {
     return { count: titles.length, titles: titles.slice(0, MAX_TOLD_TITLES) };
   }
 
-  private compute(profileId: string, kids: KidsSettings | null): KidsView {
+  private compute(profileId: string, kids: KidsSettings | null, useLabels = true): KidsView {
     const items = new Set<string>();
     const assets = new Set<string>();
     const categories = new Map<string, Set<string>>();
@@ -267,7 +268,8 @@ export class KidsLimits {
     const rows = new Map(
       this.db
         .all<ItemRow>(
-          "select id, kind, parent_id, json_extract(override_json, '$.categoryIds') as chosen from item",
+          `select id, kind, parent_id, json_extract(override_json, '$.categoryIds') as chosen,
+             json_extract(override_json, '$.kidsFriendly') as kids_friendly from item`,
         )
         .map((row) => [row.id, row]),
     );
@@ -295,6 +297,9 @@ export class KidsLimits {
     const allowedGroups = new Set(kids.allowedGroupIds);
     const allowedCategories = new Set(kids.allowedCategoryIds);
     const allowedItems = new Set(kids.allowedItemIds);
+    if (useLabels) {
+      for (const row of rows.values()) if (row.kids_friendly === 1) allowedItems.add(row.id);
+    }
     const blockedItems = new Set(kids.blockedItemIds);
     const blockedCategories = new Set(kids.blockedCategoryIds);
 

@@ -663,6 +663,42 @@ describe("folders for the children", () => {
     expect(books.map((one) => one.kids)).toEqual([false]);
   });
 
+  it("labels an individual audiobook and its tracks without marking its folder", async () => {
+    const book = books[0];
+    if (!book) throw new Error("missing audiobook");
+    const update = await f.call(
+      "PATCH",
+      `/v1/music/books/${book.id}`,
+      {
+        revision: 0,
+        set: { kidsFriendly: true },
+      },
+      { token: f.manager },
+    );
+    expect(update.status).toBe(200);
+    await load();
+    expect(books[0]).toMatchObject({ id: book.id, kids: true, kidsFriendly: true });
+    expect(tracks.find((one) => one.bookId === book.id)?.kids).toBe(true);
+    expect(tracks.find((one) => one.albumId !== null)?.kids).toBe(false);
+
+    expect(
+      (
+        await f.call(
+          "PATCH",
+          `/v1/music/books/${book.id}`,
+          {
+            revision: 1,
+            reset: ["kidsFriendly"],
+          },
+          { token: f.manager },
+        )
+      ).status,
+    ).toBe(200);
+    await load();
+    expect(books[0]).toMatchObject({ id: book.id, kids: false, kidsFriendly: false });
+    expect(tracks.find((one) => one.bookId === book.id)?.kids).toBe(false);
+  });
+
   it("does not call an album for the children when only some of its songs are", async () => {
     mark(true, false);
     const source = f.db.get<{ id: string }>("select id from music_source where name = 'Our Books'");

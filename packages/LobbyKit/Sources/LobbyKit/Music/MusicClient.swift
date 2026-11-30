@@ -203,3 +203,24 @@ extension Artwork {
         id.hasPrefix(Self.musicCoverPrefix) ? String(id.dropFirst(Self.musicCoverPrefix.count)) : nil
     }
 }
+
+extension LobbyClient {
+    public enum MusicCollection: String, Sendable {
+        case album = "albums"
+        case book = "books"
+    }
+
+    private struct MusicEditRevision: Decodable, Sendable {
+        var revision: Int
+    }
+
+    /// Labels a whole album or audiobook, using the same revision checks as other metadata edits.
+    public func setMusicKidsFriendly(_ marked: Bool, collection: MusicCollection, id: String) async throws {
+        let path = ["music", collection.rawValue, id]
+        let current: MusicEditRevision = try await get(path + ["edit"])
+        let _: MusicEditRevision = try await edit("PATCH", path, body: [
+            "revision": .number(current.revision),
+            "set": .object(["kidsFriendly": .bool(marked)]),
+        ])
+    }
+}

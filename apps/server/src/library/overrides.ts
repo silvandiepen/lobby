@@ -14,6 +14,7 @@ export interface Overrides {
   genres?: string[];
   /** On a film, show or personal video; everything below it follows. */
   categoryIds?: string[];
+  kidsFriendly?: boolean;
 }
 
 export const EDITABLE_FIELDS = [
@@ -23,6 +24,7 @@ export const EDITABLE_FIELDS = [
   "overview",
   "genres",
   "categories",
+  "kidsFriendly",
 ] as const;
 export type EditableField = (typeof EDITABLE_FIELDS)[number];
 

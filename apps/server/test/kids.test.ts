@@ -552,6 +552,33 @@ describe("what a kids viewer may see", () => {
     expect(await seen()).toEqual(["Garden", "Zoo"]);
   });
 
+  it("shows labeled video, keeps child blocks, and removes a cleared label from the cache", async () => {
+    const movie = item("Garden");
+    const show = item("Zoo", "show");
+    const blockedEpisode = all.find((one) => one.kind === "episode")?.id ?? "";
+    const mark = async (who: string, id: string, revision: number, kidsFriendly: boolean) =>
+      call<{ item: ApiItem }>(who, "PATCH", `/v1/items/${id}`, {
+        revision,
+        set: { kidsFriendly },
+      });
+    const device = new Copy();
+    await limit({ blockedItemIds: [blockedEpisode] });
+    await device.refresh(child.token);
+    expect(device.titles()).toEqual([]);
+    expect((await mark(child.token, movie.id, 0, true)).status).toBe(404);
+    expect((await mark(viewer.token, movie.id, 0, true)).status).toBe(403);
+    expect((await mark(manager.token, movie.id, 0, true)).body.item.kidsFriendly).toBe(true);
+    expect((await mark(manager.token, show.id, 0, true)).status).toBe(200);
+    await device.refresh(child.token);
+    expect(device.titles()).toEqual(["Garden", "Zoo"]);
+    expect(device.items.has(blockedEpisode)).toBe(false);
+    expect((await call(child.token, "GET", `/v1/assets/${asset(movie)}/content`)).status).toBe(200);
+
+    expect((await mark(manager.token, movie.id, 1, false)).body.item.kidsFriendly).toBe(false);
+    expect(await device.refresh(child.token)).toContain(movie.id);
+    expect((await call(child.token, "GET", `/v1/assets/${asset(movie)}/content`)).status).toBe(404);
+  });
+
   it("takes everything under a film along, allowed or blocked", async () => {
     const film = item("Balloon");
     const trailer = all.find((one) => one.parentId === film.id);

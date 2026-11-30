@@ -143,11 +143,12 @@ public struct ItemChanges: Hashable, Sendable {
     public var overview: String??
     public var genres: [String]?
     public var categoryIds: [String]?
+    public var kidsFriendly: Bool?
     public var reset: Set<Field>
 
     public init(
         title: String? = nil, sortTitle: String? = nil, year: Int?? = nil, overview: String?? = nil,
-        genres: [String]? = nil, categoryIds: [String]? = nil, reset: Set<Field> = []
+        genres: [String]? = nil, categoryIds: [String]? = nil, kidsFriendly: Bool? = nil, reset: Set<Field> = []
     ) {
         self.title = title
         self.sortTitle = sortTitle
@@ -155,6 +156,7 @@ public struct ItemChanges: Hashable, Sendable {
         self.overview = overview
         self.genres = genres
         self.categoryIds = categoryIds
+        self.kidsFriendly = kidsFriendly
         self.reset = reset
     }
 
@@ -169,6 +171,7 @@ public struct ItemChanges: Hashable, Sendable {
         if let overview { set["overview"] = EditValue(overview) }
         if let genres { set["genres"] = .texts(genres) }
         if let categoryIds { set["categoryIds"] = .texts(categoryIds) }
+        if let kidsFriendly { set["kidsFriendly"] = .bool(kidsFriendly) }
         return set
     }
 }

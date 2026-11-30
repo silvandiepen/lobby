@@ -9,7 +9,7 @@ import { log } from "../log.ts";
 import { fileResponse } from "../playback/files.ts";
 import { COMPACT_KBPS, isCompactAlready, type CompactKbps } from "./copies.ts";
 import { registerMusicEditRoutes } from "./edit.ts";
-import { sourcesKey } from "./kids.ts";
+import { musicScopeKey } from "./kids.ts";
 import type { MusicLibrary } from "./library.ts";
 import { extensionOf } from "../library/parse.ts";
 import { registerMusicViewerRoutes } from "./viewer-routes.ts";
@@ -67,8 +67,8 @@ function audioType(container: string | null, relPath: string): string {
   return TYPES[container ?? ""] ?? TYPES[extensionOf(relPath)] ?? "application/octet-stream";
 }
 
-// The previous payload could leave unchanged tracks without source IDs in the cache.
-const MUSIC_CURSOR_VERSION = 1;
+// Older snapshots lack the explicit Kids-friendly labels.
+const MUSIC_CURSOR_VERSION = 2;
 
 function decodeCursor(
   catalogueId: string,
@@ -106,15 +106,15 @@ export function registerMusicRoutes(app: Hono<AppEnv>, deps: MusicRouteDeps): vo
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
       throw new ApiError("invalid_request", `"limit" must be a whole number from 1 to 1000.`);
     }
-    const sources = c.get("musicSources") ?? null;
-    const scope = sourcesKey(sources);
+    const access = c.get("musicScope") ?? null;
+    const scope = musicScopeKey(db, access);
     const decoded = decodeCursor(
       catalogueId,
       c.req.query("cursor"),
       music.catalogue.revision,
       scope,
     );
-    const { next, ...page } = reader.page(decoded === "reset" ? null : decoded, limit, sources);
+    const { next, ...page } = reader.page(decoded === "reset" ? null : decoded, limit, access);
     return c.json({
       ...page,
       cursor: Buffer.from(
@@ -132,14 +132,14 @@ export function registerMusicRoutes(app: Hono<AppEnv>, deps: MusicRouteDeps): vo
     if (!artist) throw gone("artist");
     return c.json({
       artist,
-      albums: reader.albumsOfArtist(artist.id, c.get("musicSources") ?? null),
+      albums: reader.albumsOfArtist(artist.id, c.get("musicScope") ?? null),
     });
   });
 
   app.get("/v1/music/albums/:id", (c) => {
     const [album] = reader.albums([c.req.param("id")]);
     if (!album) throw gone("album");
-    return c.json({ album, tracks: reader.tracksOfAlbum(album.id, c.get("musicSources") ?? null) });
+    return c.json({ album, tracks: reader.tracksOfAlbum(album.id, c.get("musicScope") ?? null) });
   });
 
   app.get("/v1/music/tracks/:id", (c) => {
@@ -151,7 +151,7 @@ export function registerMusicRoutes(app: Hono<AppEnv>, deps: MusicRouteDeps): vo
   app.get("/v1/music/books/:id", (c) => {
     const [book] = reader.books([c.req.param("id")]);
     if (!book) throw gone("book");
-    return c.json({ book, tracks: reader.tracksOfBook(book.id, c.get("musicSources") ?? null) });
+    return c.json({ book, tracks: reader.tracksOfBook(book.id, c.get("musicScope") ?? null) });
   });
 
   app.get("/v1/music/status", (c) => {

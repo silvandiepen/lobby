@@ -169,6 +169,8 @@ public struct Item: Codable, Hashable, Sendable, Identifiable {
     /// on their pages too, but for the part of the library it is in only `categoryIds` count.
     /// nil from an older server.
     public var ruleCategoryIds: [String]?
+    /// Explicitly marked by a manager. Nil from older servers.
+    public var kidsFriendly: Bool?
     /// Of a film or show: who made or showed it, the most important first. nil from an older
     /// server, or a copy fetched before it said so.
     public var studios: [ItemStudio]?

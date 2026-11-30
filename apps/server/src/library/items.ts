@@ -23,6 +23,7 @@ export interface ApiItem {
   genres: string[];
   categories: string[];
   categoryIds: string[];
+  kidsFriendly: boolean;
   /** Of a film, show or video: the categories that take it in because of its studios. */
   ruleCategoryIds: string[];
   /** Of a film or show: who made or showed it, as TMDB says, the most important first. */
@@ -505,6 +506,7 @@ export class ItemReader {
         genres: overrides.genres ?? genres.get(id) ?? [],
         categories: own.map((one) => one.name),
         categoryIds: own.map((one) => one.id),
+        kidsFriendly: overrides.kidsFriendly === true,
         ruleCategoryIds:
           row.parent_id === null
             ? named((view ?? derived).ruled.get(id), derived.names).map((one) => one.id)

@@ -160,6 +160,7 @@ export function registerEditRoutes(app: Hono<AppEnv>, deps: EditDeps): void {
         )
         .map((one) => one.name),
       categories: items.automaticCategories(row.id).map((one) => one.name),
+      kidsFriendly: false,
     };
     return Object.fromEntries(
       editableFields(row.kind).map((field) => [
@@ -670,6 +671,12 @@ function readSet(
       throw invalid(`"overview" must be a text of at most 10000 characters or null.`);
     }
     result.overview = overview === null || overview.trim() === "" ? null : overview.trim();
+  }
+  if (value["kidsFriendly"] !== undefined) {
+    if (typeof value["kidsFriendly"] !== "boolean") {
+      throw invalid(`"kidsFriendly" must be true or false.`);
+    }
+    result.kidsFriendly = value["kidsFriendly"];
   }
   if (value["genres"] !== undefined) result.genres = names(value["genres"], "genres", 20);
   if (value["categories"] !== undefined && value["categoryIds"] !== undefined) {

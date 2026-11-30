@@ -150,7 +150,9 @@ struct ItemMenu: View {
     @State private var isEditing = false
 
     var body: some View {
-        Menu {
+        let item = app.wholeCatalogue.item(itemID)
+        let canLabel = item.map { [.movie, .personal].contains($0.kind) } == true
+        KidsFriendlyMenu(target: .video(itemID), marked: canLabel ? item?.kidsFriendly : nil) {
             ItemMenuActions(itemID: itemID, watch: watch, action: action)
             // The library is the server owner's: only their managers edit it.
             if app.isOwnerManager {
@@ -181,7 +183,7 @@ struct ShowMenu: View {
     }
 
     var body: some View {
-        Menu {
+        KidsFriendlyMenu(target: .video(detail.show.id), marked: detail.show.kidsFriendly) {
             if let request = detail.primary?.action.fromBeginning, request.item.id != detail.fromBeginning?.item.id {
                 Button("Start This Episode from Beginning", systemImage: AppSymbol.startOver) { app.play(request) }
             }

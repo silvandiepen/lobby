@@ -71,8 +71,9 @@ function checked(field: string, value: unknown): MusicOverrides {
     case "year":
       return { year: whole(value, field, 1000, 2200) };
     case "compilation":
-      if (typeof value !== "boolean") throw invalid(`"compilation" must be true or false.`);
-      return { compilation: value };
+    case "kidsFriendly":
+      if (typeof value !== "boolean") throw invalid(`"${field}" must be true or false.`);
+      return { [field]: value };
     case "seriesPosition":
       if (value === null) return { seriesPosition: null };
       if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 9999) {
@@ -122,6 +123,7 @@ export function registerMusicEditRoutes(
         const credit = String(row["artist_credit"]);
         return {
           title: text("title"),
+          kidsFriendly: false,
           sortTitle: text("sort_title"),
           artists: credit === VARIOUS_ARTISTS || credit === "" ? [] : splitArtists(credit),
           year: text("year"),
@@ -132,6 +134,7 @@ export function registerMusicEditRoutes(
       case "book":
         return {
           title: text("title"),
+          kidsFriendly: false,
           sortTitle: text("sort_title"),
           authors: list("authors_json"),
           narrators: list("narrators_json"),

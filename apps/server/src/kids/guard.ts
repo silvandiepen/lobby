@@ -4,7 +4,7 @@ import { matchedRoutes } from "hono/route";
 import type { Device } from "../auth/devices.ts";
 import type { Database } from "../db/database.ts";
 import type { AppEnv } from "../http/app.ts";
-import { inSources, musicSourcesFor, type MusicThing } from "../music/kids.ts";
+import { inMusicScope, musicScopeFor, type MusicScope, type MusicThing } from "../music/kids.ts";
 import type { KidsControl } from "./control.ts";
 import { kidsLimits, type KidsView } from "./limits.ts";
 import type { ModeNow } from "./plan.ts";
@@ -576,25 +576,24 @@ export function kidsGuard(deps: GuardDeps): MiddlewareHandler<AppEnv> {
     pattern: string,
     path: string,
     away: boolean,
-  ): { state: ModeNow; allowed: boolean | null; sources: string[] | null } | null => {
+  ): { state: ModeNow; allowed: boolean | null; scope: MusicScope | null } | null => {
     if (device.kidsProfileId === null) return null;
     const state = control.state(device.kidsProfileId, device.id, away);
     const plan = control.plan(device.kidsProfileId);
     const asset = key.includes("/v1/assets/") ? param(pattern, path, "id") : null;
     const need = Object.hasOwn(KIDS_MODE_ROUTES, key) ? KIDS_MODE_ROUTES[key] : undefined;
     const allowed = modeAllows(db, need, state, plan.music, asset);
-    // Music from a folder the child was not given is not there for it: no song, album, book,
-    // artist or cover of it, and not the song's sound or its copies either.
-    const sources = allowed === true ? musicSourcesFor(db, plan.musicSourceIds) : null;
-    if (allowed === true && sources !== null) {
+    // Apply the listening scope to audio, detail pages and their covers.
+    const scope = allowed === true ? musicScopeFor(db, plan.musicSourceIds) : null;
+    if (allowed === true && scope !== null) {
       const thing = MUSIC_THINGS.find(([prefix]) => key.startsWith(prefix))?.[1];
       if (thing !== undefined) {
-        if (!inSources(db, thing, param(pattern, path, "id") ?? "", sources)) {
-          return { state, allowed: null, sources };
+        if (!inMusicScope(db, thing, param(pattern, path, "id") ?? "", scope)) {
+          return { state, allowed: null, scope };
         }
       }
     }
-    return { state, allowed, sources };
+    return { state, allowed, scope };
   };
 
   const { control } = deps;
@@ -613,8 +612,8 @@ export function kidsGuard(deps: GuardDeps): MiddlewareHandler<AppEnv> {
     if (view && !permits(device, view, key, pattern, path)) throw deps.notFound();
     // When and what: after which, so a known id still tells nothing.
     const mode = allowedNow(device, key, pattern, path, away);
-    // The library and the lists in it show the child's folders only.
-    c.set("musicSources", mode?.sources ?? null);
+    // The catalogue and detail lists use the same listening scope.
+    c.set("musicScope", mode?.scope ?? null);
     if (mode?.allowed === null) throw deps.notFound();
     if (mode?.allowed === false) throw deps.modeRefusal(mode.state);
 

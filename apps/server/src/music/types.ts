@@ -98,9 +98,9 @@ export const BOOK_FIELDS = [
 export type MusicKind = "artist" | "album" | "track" | "book";
 export const EDIT_FIELDS: Record<MusicKind, readonly string[]> = {
   artist: ARTIST_FIELDS,
-  album: ALBUM_FIELDS,
+  album: [...ALBUM_FIELDS, "kidsFriendly"],
   track: TRACK_FIELDS,
-  book: BOOK_FIELDS,
+  book: [...BOOK_FIELDS, "kidsFriendly"],
 };
 
 /** A manager's changes, kept apart from what the files say. */
@@ -123,6 +123,7 @@ export interface MusicOverrides {
   series?: string | null;
   seriesPosition?: number | null;
   description?: string | null;
+  kidsFriendly?: boolean;
 }
 
 export function readMusicOverrides(json: string | null): MusicOverrides {

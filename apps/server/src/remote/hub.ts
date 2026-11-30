@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import type { MusicScope } from "../music/kids.ts";
 import { randomUUID } from "node:crypto";
 import { AuthError, type Device, type Devices } from "../auth/devices.ts";
 import type { Database } from "../db/database.ts";
@@ -159,7 +160,7 @@ export interface KidsHooks {
   listening?: (
     profileId: string,
     deviceId: string,
-  ) => { allowed: boolean; sources: string[] | null } | null;
+  ) => { allowed: boolean; scope: MusicScope | null } | null;
 }
 
 type Outcome = "done" | "failed" | "expired" | "superseded";

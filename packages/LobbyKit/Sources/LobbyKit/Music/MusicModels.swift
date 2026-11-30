@@ -38,6 +38,8 @@ public struct MusicAlbum: Codable, Hashable, Sendable, Identifiable {
     public var addedAt: Date
     /// From a folder a manager marked for the children. Nil from a server from before that.
     public var kids: Bool?
+    /// Explicitly marked by a manager. Nil from older servers.
+    public var kidsFriendly: Bool?
     public var isForKids: Bool { kids ?? false }
 
     public init(
@@ -281,6 +283,8 @@ public struct MusicBook: Codable, Hashable, Sendable, Identifiable {
     public var chapters: [Chapter]
     /// From a folder a manager marked for the children. Nil from a server from before that.
     public var kids: Bool?
+    /// Explicitly marked by a manager. Nil from older servers.
+    public var kidsFriendly: Bool?
     public var isForKids: Bool { kids ?? false }
 
     public init(
