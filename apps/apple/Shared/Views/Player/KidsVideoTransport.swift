@@ -20,23 +20,25 @@ struct KidsVideoTransport: View {
                     controls.transition(.opacity)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                KidsRoundButton(symbol: "xmark", label: "Close", size: 54, action: close)
+                    .accessibilityIdentifier("player.close")
+                    .padding(.leading, KidsTheme.margin)
+                    .padding(.top, AppTheme.Space.m)
+            }
             .animation(motion.animation(.change), value: showsControls)
             .task(id: showsControls && model.isPlaying) {
                 guard showsControls, model.isPlaying else { return }
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
                 showsControls = false
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("kids.video.player")
         }
     }
 
     private var controls: some View {
         VStack(spacing: AppTheme.Space.s) {
-            HStack {
-                KidsRoundButton(symbol: "xmark", label: "Close", size: 54, action: close)
-                    .accessibilityIdentifier("player.close")
-                Spacer()
-            }
             Spacer(minLength: 0)
             HStack(spacing: AppTheme.Space.l) {
                 KidsRoundButton(symbol: "gobackward.10", label: "Back 10 seconds", size: 56) {
