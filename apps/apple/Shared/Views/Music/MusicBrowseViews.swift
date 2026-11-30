@@ -4,40 +4,83 @@ import SwiftUI
 
 struct MusicBrowseView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         let options = app.music.catalogue.browseOptions
-        List {
-            Section("Presets") {
-                links(MusicBrowsePreset.allCases.map(MusicBrowseFilter.preset), symbol: "sparkles")
-            }
-            Section("Genres") {
-                if options.genres.isEmpty {
-                    Text("No genre tags in this library yet.")
-                        .foregroundStyle(.lobbySecondary)
-                } else {
-                    links(options.genres.map(MusicBrowseFilter.genre), symbol: "tag")
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: AppTheme.Space.l) {
+                section("Presets", filters: MusicBrowsePreset.allCases.map(MusicBrowseFilter.preset), symbol: "sparkles")
+                section("Genres", filters: options.genres.map(MusicBrowseFilter.genre), symbol: "tag")
+                if !options.decades.isEmpty {
+                    section("Decades", filters: options.decades.map(MusicBrowseFilter.decade), symbol: "calendar")
                 }
             }
-            if !options.decades.isEmpty {
-                Section("Decades") {
-                    links(options.decades.map(MusicBrowseFilter.decade), symbol: "calendar")
-                }
-            }
+            .frame(maxWidth: AppTheme.listWidth)
+            .padding(.horizontal, TileMetrics.margin(sizeClass))
+            .padding(.vertical, AppTheme.Space.m)
+            .frame(maxWidth: .infinity)
         }
-        .lobbyReadableList()
         .lobbyPage()
         .navigationTitle("Genres")
         .accessibilityIdentifier("music.genres")
     }
 
-    private func links(_ filters: [MusicBrowseFilter], symbol: String) -> some View {
-        ForEach(filters, id: \.self) { filter in
-            NavigationLink(value: Route.musicBrowse(filter)) {
-                Label(filter.title, systemImage: symbol)
+    private func section(_ title: String, filters: [MusicBrowseFilter], symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: AppTheme.Space.s) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.lobbySecondary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, AppTheme.Space.m)
+            LazyVStack(spacing: 0) {
+                if filters.isEmpty {
+                    Text("No genre tags in this library yet.")
+                        .foregroundStyle(.lobbySecondary)
+                        .padding(.horizontal, AppTheme.Space.l)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                ForEach(filters, id: \.self) { filter in
+                    NavigationLink(value: Route.musicBrowse(filter)) {
+                        HStack(spacing: AppTheme.Space.m) {
+                            Label(filter.title, systemImage: symbol)
+                                .labelStyle(.titleAndIcon)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.forward")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.lobbySecondary)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .buttonStyle(MusicBrowseRowStyle())
+                    if filter != filters.last {
+                        Divider()
+                            .padding(.leading, AppTheme.Space.l)
+                    }
+                }
             }
-            .lobbyPanelRow(isFirst: filter == filters.first, isLast: filter == filters.last)
+            .background(Color.lobbySurface(scheme))
+            .clipShape(.rect(cornerRadius: AppTheme.Radius.card))
         }
+    }
+}
+
+private struct MusicBrowseRowStyle: ButtonStyle {
+    @Environment(\.motion) private var motion
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, AppTheme.Space.l)
+            .padding(.vertical, AppTheme.Space.s)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(Color.primary.opacity(configuration.isPressed ? 0.15 : isHovered ? 0.08 : 0))
+            .foregroundStyle(.primary)
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
+            .animation(motion.animation(.hover), value: isHovered)
+            .animation(motion.animation(.press), value: configuration.isPressed)
     }
 }
 
