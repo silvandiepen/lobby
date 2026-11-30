@@ -102,7 +102,7 @@ struct MusicArtistView: View {
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, TileMetrics.margin(sizeClass))
-            CoverGrid(pageWidth: width) { size in
+            CoverGrid { size in
                 ForEach(albums) { album in
                     NavigationLink(value: Route.musicAlbum(album.id)) {
                         MusicTile(album: album, width: size, music: app.music)
@@ -111,6 +111,7 @@ struct MusicArtistView: View {
                     .accessibilityIdentifier("music.artistPage.album.\(album.title)")
                 }
             }
+            .frame(width: width)
         }
     }
 }
