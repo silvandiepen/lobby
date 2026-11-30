@@ -153,7 +153,6 @@ struct MiniPlayer: View {
 private struct MusicBarTimeline: View {
     let player: MusicPlayer
     @Environment(\.colorScheme) private var scheme
-    @State private var isEditing = false
     @State private var preview: Double?
 
     var body: some View {
@@ -164,13 +163,26 @@ private struct MusicBarTimeline: View {
         HStack(spacing: AppTheme.Space.s) {
             Text(MusicTime.clock(elapsed))
                 .accessibilityHidden(true)
-            Slider(value: Binding(get: { elapsed }, set: { seconds in
-                if isEditing { preview = seconds } else { player.seekTimeline(to: seconds) }
-            }), in: 0...limit) { editing in
-                isEditing = editing
-                if !editing, let preview {
-                    player.seekTimeline(to: preview)
-                    self.preview = nil
+            Slider(
+                value: Binding(get: { elapsed }, set: { player.seekTimeline(to: $0) }),
+                in: 0...limit
+            )
+            .overlay {
+                if ready {
+                    GeometryReader { proxy in
+                        let width = max(1, proxy.size.width)
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 0)
+                                    .onChanged { preview = min(1, max(0, $0.location.x / width)) * duration }
+                                    .onEnded {
+                                        player.seekTimeline(to: min(1, max(0, $0.location.x / width)) * duration)
+                                        preview = nil
+                                    }
+                            )
+                    }
+                    .accessibilityHidden(true)
                 }
             }
             .tint(Color.lobbyAccent(scheme))
@@ -184,7 +196,6 @@ private struct MusicBarTimeline: View {
         .font(.caption.monospacedDigit())
         .foregroundStyle(.lobbySecondary)
         .onChange(of: player.book?.id ?? player.queue.current?.id) {
-            isEditing = false
             preview = nil
         }
     }

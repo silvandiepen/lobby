@@ -12,6 +12,7 @@ struct MusicAlbumView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 52
     @State private var isNearTop = true
+    @State private var heroHeight: CGFloat = 240
 
     var body: some View {
         if let album = app.music.album(albumID) {
@@ -27,11 +28,9 @@ struct MusicAlbumView: View {
                     VStack(alignment: .leading, spacing: AppTheme.Space.l) {
                         hero(album: album, tracks: tracks, width: room, isWide: wideHeader)
                             .padding(.horizontal, margin)
-                            .padding(.top, AppTheme.Space.l + (backdrop == nil ? 0 : proxy.safeAreaInsets.top))
+                            .padding(.top, AppTheme.Space.l)
                             .padding(.bottom, AppTheme.Space.l)
-                            .background {
-                                if let backdrop { MusicHeroArtwork(coverID: backdrop) }
-                            }
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                         let layout = twoColumns
                             ? AnyLayout(HStackLayout(alignment: .top, spacing: AppTheme.Space.l))
                             : AnyLayout(VStackLayout(alignment: .leading, spacing: AppTheme.Space.l))
@@ -47,7 +46,11 @@ struct MusicAlbumView: View {
                     .frame(width: width, alignment: .leading)
                     .frame(maxWidth: .infinity)
                 }
-                .musicArtworkUnderToolbar(backdrop != nil, isNearTop: $isNearTop)
+                .contentMargins(.horizontal, 0, for: .scrollContent)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                .clipped()
+                .musicArtworkUnderToolbar(backdrop, width: width, height: heroHeight + proxy.safeAreaInsets.top,
+                                          isNearTop: $isNearTop)
             }
             .artworkBackground(album.coverId.map(Artwork.musicCover), muted: true)
             .navigationTitle(sizeClass == .compact ? "" : album.title)
@@ -194,18 +197,28 @@ struct MusicAlbumView: View {
 }
 
 extension View {
-    /// Extends just the artwork behind the system toolbar. The header keeps its inset.
-    func musicArtworkUnderToolbar(_ hasArtwork: Bool, isNearTop: Binding<Bool>) -> some View {
+    /// The artwork fills the top inset separately from the scroll view's layout.
+    func musicArtworkUnderToolbar(_ cover: String?, width: CGFloat, height: CGFloat, isNearTop: Binding<Bool>) -> some View {
         self
-            .ignoresSafeArea(edges: hasArtwork ? .top : [])
-            .clearTop(hasArtwork && isNearTop.wrappedValue)
+            .background {
+                if let cover {
+                    GeometryReader { _ in
+                        MusicHeroArtwork(coverID: cover)
+                            .frame(width: width, height: height)
+                            .frame(maxWidth: .infinity, alignment: .top)
+                    }
+                    .ignoresSafeArea(edges: .top)
+                    .opacity(isNearTop.wrappedValue ? 1 : 0)
+                }
+            }
+            .clearTop(cover != nil && isNearTop.wrappedValue)
             .onScrollGeometryChange(for: Bool.self) {
                 $0.contentOffset.y + $0.contentInsets.top < 120
             } action: { _, atTop in
                 isNearTop.wrappedValue = atTop
             }
             #if os(macOS)
-            .toolbarBackgroundVisibility(hasArtwork ? .hidden : .automatic, for: .windowToolbar)
+            .toolbarBackgroundVisibility(cover == nil ? .automatic : .hidden, for: .windowToolbar)
             #endif
     }
 }

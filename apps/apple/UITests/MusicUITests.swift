@@ -33,9 +33,13 @@ final class MusicUITests: LobbyUITestCase {
         let start = timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
         let destination = timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.38, dy: 0.5))
         start.press(forDuration: 0.2, thenDragTo: destination)
-        let position = (timeline.value as? String ?? "").split(separator: " ").first
-        let seconds = position?.split(separator: ":").last.flatMap { Int($0) }
-        XCTAssertTrue(seconds.map { (7...15).contains($0) } ?? false, "The drag should seek into the song.")
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { element, _ in
+            let value = (element as? XCUIElement)?.value as? String ?? ""
+            let position = value.split(separator: " ").first
+            let seconds = position?.split(separator: ":").last.flatMap { Int($0) }
+            return seconds.map { (7...15).contains($0) } ?? false
+        }, object: timeline)
+        await fulfillment(of: [moved], timeout: 5)
         toggle.tap()
 
         // Home: the sound goes on, so the system keeps the app running instead of suspending it.
