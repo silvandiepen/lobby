@@ -167,7 +167,7 @@ struct TVKidsStory: View {
                         .focused($playIsFocused)
                         .accessibilityIdentifier("kids.story.play")
                         if place.start == .resume {
-                            Button("Play", systemImage: AppSymbol.play) {
+                            Button("Start from Beginning", systemImage: AppSymbol.startOver) {
                                 app.listen(to: book, fromBeginning: true, opensPlayer: true)
                             }
                             .accessibilityHint("Starts from the beginning")
@@ -270,6 +270,12 @@ struct TVKidsNowPlaying: View {
                     .accessibilityLabel("Sleep timer")
                     .accessibilityValue(player.sleepTimer == nil ? "Off" : "On")
                     .accessibilityIdentifier("kids.player.sleep")
+                }
+                if let book = player.book {
+                    Button("Start from Beginning", systemImage: AppSymbol.startOver) {
+                        app.listen(to: book, fromBeginning: true)
+                    }
+                    .accessibilityIdentifier("kids.player.playFromBeginning")
                 }
                 if case .at(let moment)? = player.sleepTimer {
                     Label {

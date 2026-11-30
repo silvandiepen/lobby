@@ -693,8 +693,9 @@ final class MusicPlayer {
         on(center.nextTrackCommand) { [weak self] _ in self?.next(); return .success }
         on(center.previousTrackCommand) { [weak self] _ in self?.previous(); return .success }
         on(center.changePlaybackPositionCommand) { [weak self] event in
-            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
-            self?.seek(to: event.positionTime)
+            guard let self, !self.music.isForKids,
+                  let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            self.seek(to: event.positionTime)
             return .success
         }
         center.skipForwardCommand.preferredIntervals = [30]
@@ -729,6 +730,7 @@ final class MusicPlayer {
     private func updateCommands() {
         let center = MPRemoteCommandCenter.shared()
         let isBook = book != nil
+        center.changePlaybackPositionCommand.isEnabled = !music.isForKids
         center.skipForwardCommand.isEnabled = isBook
         center.skipBackwardCommand.isEnabled = isBook
         center.changePlaybackRateCommand.isEnabled = isBook

@@ -852,3 +852,11 @@ Migration 34 adds the countdown table after the rest-grant field in migration 33
 Lobby shows **Christmas Movies** from November 25 through January 6, inclusive, using the device's local time zone. The row appears on Home when the viewer has matching films. **See all** opens the filtered film list. Turn **Seasonal Shelves** off in Settings under **This Device**, or from the viewer page on Apple TV.
 
 The apps build the shelf from the visible catalogue, including offline copies when applicable. Kids Home uses only the films the child may watch. Matches come from Christmas words in film titles, a household category explicitly named for Christmas, and known holiday films such as *Home Alone* and *Elf*. The decision uses the title and year for classics with ambiguous names. No server configuration or new metadata field is required.
+
+## D-080 Keep Kids story playback on its iPad page
+
+The iPad story page shows transport controls, the whole-book position and the sleep timer
+while that story is playing or paused. The listening bar still follows playback elsewhere.
+The timeline is read-only on the story page and in system media controls, with explicit skip
+buttons for short jumps. The story page and its
+full player call the same Start from Beginning action so a child can restart the whole book.

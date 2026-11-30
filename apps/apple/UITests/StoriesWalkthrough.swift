@@ -112,19 +112,22 @@ final class StoriesWalkthrough: LobbyUITestCase {
             if tapIfThere(element("kids.story.\(plan.story)")) {
                 try await save("kid-story", plan)
                 if tapIfThere(app.buttons["kids.story.play"]) {
-                    // It plays where the child is: the bar is there, the player is not.
-                    waitFor(element("kids.nowPlaying"), "The kids bar")
+                    let isPad = UIDevice.current.userInterfaceIdiom == .pad
                     XCTAssertFalse(element("kids.player").exists, "Playing a story must not open the player.")
                     try await save("kid-story-playing-in-place", plan, wait: 2)
-                    element("kids.nowPlaying").tap()
-                    waitFor(element("kids.player"), "The kids player")
+                    if isPad {
+                        waitFor(element("kids.player.position"), "The player on the story page")
+                    } else {
+                        waitFor(element("kids.nowPlaying"), "The kids bar").tap()
+                        waitFor(element("kids.player"), "The kids player")
+                    }
                     try await save("kid-player", plan, wait: 3)
                     app.buttons["kids.player.sleep"].tap()
                     let endOfStory = waitFor(element("kids.player.sleep.endOfStory"), "The sleep timer's choices")
                     try await save("kid-sleep-choices", plan, wait: 1)
                     endOfStory.tap()
                     try await save("kid-player-sleep", plan)
-                    app.buttons["kids.player.close"].tap()
+                    if !isPad { app.buttons["kids.player.close"].tap() }
                     waitFor(app.buttons["kids.story.play"], "The story's page")
                     try await save("kid-story-playing", plan)
                     app.buttons["kids.back"].tap()

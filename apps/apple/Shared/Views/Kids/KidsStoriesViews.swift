@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 import LobbyKit
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
+
+/// On iPad the story page doubles as its player, including in a narrow window.
+@MainActor var usesInlineKidsStoryPlayer: Bool {
+    #if os(iOS)
+    UIDevice.current.userInterfaceIdiom == .pad
+    #else
+    false
+    #endif
+}
 
 // Stories and music for a child: big covers to choose by, a page per story, and a player a
 // small child can use alone (docs/kids.md, "Kids music and stories"). In the kids look: dark, the colours
@@ -301,8 +313,14 @@ struct KidsStoryView: View {
     }
 
     private func page(_ book: MusicBook, size: CGSize) -> some View {
-        let cover = min(size.width - 2 * KidsTheme.margin - 40, size.height * (isWide ? 0.48 : 0.42), 460)
-        return VStack(alignment: .center, spacing: KidsTheme.gap + 8) {
+        let sideBySide = usesInlineKidsStoryPlayer && size.width >= 850 && size.width > size.height
+        let cover = min(
+            sideBySide ? size.width * 0.36 : size.width - 2 * KidsTheme.margin - 40,
+            size.height * (isWide ? 0.48 : 0.42), 460)
+        let layout = sideBySide
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: KidsTheme.gap + 24))
+            : AnyLayout(VStackLayout(alignment: .center, spacing: KidsTheme.gap + 8))
+        return layout {
             MusicCover(coverID: book.coverId, size: max(180, cover), radius: 28, symbol: AppSymbol.audiobooks)
                 .kidsFrame(radius: 28)
                 .scaleEffect(speaker.isSpeaking && motion.moves ? 1.03 : 1)
@@ -336,7 +354,11 @@ struct KidsStoryView: View {
                     .foregroundStyle(KidsTheme.words.opacity(0.85))
             }
             .arrives(1)
-            if let fraction = place.fraction, let left = place.leftMs {
+            if usesInlineKidsStoryPlayer && app.music.player.isCurrent(book: book) {
+                KidsPlaybackPosition(player: app.music.player)
+                    .frame(maxWidth: 420)
+                    .arrives(1)
+            } else if let fraction = place.fraction, let left = place.leftMs {
                 VStack(alignment: alignment, spacing: AppTheme.Space.xs) {
                     ProgressBar(fraction: fraction, track: KidsTheme.track, fill: KidsTheme.progress, height: 10)
                         .frame(maxWidth: 320)
@@ -346,15 +368,14 @@ struct KidsStoryView: View {
                 }
                 .arrives(1)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: AppTheme.Space.s) {
-                    playbackButtons(book, place: place)
-                    sayIt(book)
+            playbackButtons(book, place: place)
+                .arrives(2)
+            HStack(spacing: AppTheme.Space.s) {
+                if usesInlineKidsStoryPlayer && app.music.player.isCurrent(book: book) {
+                    KidsStorySkipButtons(player: app.music.player, size: 60)
+                    KidsSleepTimerButton()
                 }
-                VStack(spacing: AppTheme.Space.s) {
-                    playbackButtons(book, place: place)
-                    sayIt(book)
-                }
+                sayIt(book)
             }
             .arrives(2)
             KidsSpeakerButtons(audio: .story(book))
@@ -375,26 +396,29 @@ struct KidsStoryView: View {
         let isCurrent = player.isCurrent(book: book)
         let playing = isCurrent && player.isPlaying
         let title = playing ? "Pause" : (isCurrent ? "Resume" : place.label)
-        return HStack(spacing: AppTheme.Space.s) {
-            KidsPlayButton(
-                title: title, symbol: playing ? "pause.fill" : AppSymbol.play,
-                horizontalPadding: title == "Resume" ? 24 : 44
-            ) {
-                speaker.stop()
-                app.togglePlayback(of: book)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: AppTheme.Space.s) {
+                primaryPlaybackButton(book, title: title, playing: playing)
+                if isCurrent || place.start == .resume { restartButton(book) }
             }
-            .accessibilityLabel("\(title) \(book.title)")
-            .accessibilityIdentifier("kids.story.play")
-            if title == "Resume" {
-                KidsPlayButton(title: "Play", horizontalPadding: 24) {
-                    speaker.stop()
-                    app.listen(to: book, fromBeginning: true)
-                }
-                .accessibilityLabel("Play \(book.title)")
-                .accessibilityHint("Starts from the beginning")
-                .accessibilityIdentifier("kids.story.playFromBeginning")
+            VStack(spacing: AppTheme.Space.s) {
+                primaryPlaybackButton(book, title: title, playing: playing)
+                if isCurrent || place.start == .resume { restartButton(book) }
             }
         }
+    }
+
+    private func primaryPlaybackButton(_ book: MusicBook, title: String, playing: Bool) -> some View {
+        KidsPlayButton(title: title, symbol: playing ? "pause.fill" : AppSymbol.play, horizontalPadding: 24) {
+            speaker.stop()
+            app.togglePlayback(of: book)
+        }
+        .accessibilityLabel("\(title) \(book.title)")
+        .accessibilityIdentifier("kids.story.play")
+    }
+
+    private func restartButton(_ book: MusicBook) -> some View {
+        KidsStoryRestartButton(book: book, identifier: "kids.story.playFromBeginning") { speaker.stop() }
     }
 
     private func sayIt(_ book: MusicBook) -> some View {
@@ -512,9 +536,7 @@ struct KidsPlayPause: View {
 struct KidsNowPlaying: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.motion) private var motion
-    @State private var choosesSleep = false
 
     var body: some View {
         let player = app.music.player
@@ -524,10 +546,10 @@ struct KidsNowPlaying: View {
                 ? min(proxy.size.height * 0.62, proxy.size.width * 0.4, 460)
                 // The controls below take what they need; the cover takes what is left, and goes
                 // when there is none (a narrow or short window), never the controls.
-                : min(proxy.size.width - 2 * KidsTheme.margin - 24, proxy.size.height - 560, 460)
+                : min(proxy.size.width - 2 * KidsTheme.margin - 24, proxy.size.height - 640, 460)
             let room = proxy.size.width - 2 * KidsTheme.margin
             VStack(spacing: 0) {
-                topBar(player)
+                topBar()
                 Spacer(minLength: AppTheme.Space.m)
                 if let track = player.currentTrack {
                     let layout = wide
@@ -540,7 +562,7 @@ struct KidsNowPlaying: View {
                                 .scaleEffect(player.isPlaying || !motion.moves ? 1 : 0.9)
                                 .animation(motion.animation(.open), value: player.isPlaying)
                         }
-                        controls(player, track: track, width: wide ? min(520, room * 0.5) : min(520, room))
+                        controls(player, track: track, width: wide ? min(520, room * 0.5) : min(520, room), short: proxy.size.height < 480)
                             .frame(maxWidth: 520)
                     }
                 }
@@ -559,59 +581,27 @@ struct KidsNowPlaying: View {
         .frame(minWidth: 620, minHeight: 720)
         .onExitCommand { dismiss() }
         #endif
-        .sheet(isPresented: $choosesSleep) {
-            KidsSleepChoices()
-                .environment(app)
-                #if os(iOS)
-                // A phone shows half a sheet; an iPad's sheet is as tall as its choices.
-                .presentationDetents(sizeClass == .compact ? [.medium, .large] : [.large])
-                #endif
-        }
         // A place of its own, so that its buttons keep their names.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("kids.player")
     }
 
-    private func topBar(_ player: MusicPlayer) -> some View {
+    private func topBar() -> some View {
         HStack {
             KidsRoundButton(symbol: "chevron.down", label: "Close", size: 60) { dismiss() }
                 .accessibilityIdentifier("kids.player.close")
             Spacer()
-            Button {
-                choosesSleep = true
-            } label: {
-                HStack(spacing: AppTheme.Space.s) {
-                    Image(systemName: player.sleepTimer == nil ? "moon.zzz" : "moon.zzz.fill")
-                        .font(.title2.weight(.semibold))
-                    if case .at(let moment) = player.sleepTimer {
-                        Text(timerInterval: Date()...max(Date(), moment), countsDown: true)
-                            .font(.headline.monospacedDigit())
-                    } else if player.sleepTimer == .endOfTrack {
-                        Image(systemName: "checkmark")
-                            .font(.headline.weight(.bold))
-                    }
-                }
-                .foregroundStyle(player.sleepTimer == nil ? KidsTheme.words : KidsTheme.tab(.stories))
-                .padding(.horizontal, AppTheme.Space.m)
-                .frame(minWidth: 60, minHeight: 60)
-                .background(.ultraThinMaterial, in: Capsule())
-                .background(Color.black.opacity(0.25), in: Capsule())
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.lobbyPill)
-            .accessibilityLabel("Sleep timer")
-            .accessibilityValue(player.sleepTimer == nil ? "Off" : "On")
-            .accessibilityIdentifier("kids.player.sleep")
+            KidsSleepTimerButton()
         }
         .padding(.top, AppTheme.Space.m)
     }
 
     /// - Parameter width: What the controls may take across; the buttons shrink to fit it.
-    private func controls(_ player: MusicPlayer, track: MusicTrack, width: CGFloat) -> some View {
+    private func controls(_ player: MusicPlayer, track: MusicTrack, width: CGFloat, short: Bool) -> some View {
         let isStory = player.book != nil
-        let playSize = min(128, width * 0.36)
-        let sideSize = min(84, width * 0.24)
-        return VStack(spacing: KidsTheme.gap + 8) {
+        let playSize = min(short ? 76 : 128, width * 0.36)
+        let sideSize = min(short ? 56 : 84, width * 0.24)
+        return VStack(spacing: short ? AppTheme.Space.s : KidsTheme.gap + 8) {
             VStack(spacing: AppTheme.Space.s) {
                 Text(player.book?.title ?? track.title)
                     .kidsHeading(30)
@@ -627,25 +617,7 @@ struct KidsNowPlaying: View {
                         .lineLimit(1)
                 }
             }
-            VStack(spacing: AppTheme.Space.xs) {
-                ProgressBar(
-                    fraction: player.duration > 0 ? min(1, player.elapsed / player.duration) : 0, track: KidsTheme.track,
-                    fill: KidsTheme.progress, height: 12)
-                HStack {
-                    Text(MusicTime.clock(player.elapsed))
-                    Spacer()
-                    if player.isLoading {
-                        ProgressView().tint(KidsTheme.words)
-                    }
-                    Spacer()
-                    Text("-" + MusicTime.clock(max(0, player.duration - player.elapsed)))
-                }
-                .font(.headline.monospacedDigit())
-                .foregroundStyle(KidsTheme.words.opacity(0.85))
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Position")
-            .accessibilityValue("\(MusicTime.clock(player.elapsed)) of \(MusicTime.clock(player.duration))")
+            KidsPlaybackPosition(player: player)
             HStack(spacing: min(28, width * 0.06)) {
                 if isStory {
                     KidsRoundButton(symbol: "gobackward.15", label: "Back 15 seconds", size: sideSize) { player.skip(by: -15) }
@@ -661,6 +633,9 @@ struct KidsNowPlaying: View {
                     KidsRoundButton(symbol: "forward.fill", label: "Next", size: sideSize) { player.next() }
                 }
             }
+            if let book = player.book {
+                KidsStoryRestartButton(book: book, identifier: "kids.player.playFromBeginning")
+            }
             if let sleep = sleepLine(player) {
                 Label(sleep, systemImage: "moon.zzz.fill")
                     .font(.headline)
@@ -674,6 +649,107 @@ struct KidsNowPlaying: View {
         case .at?: "Stops by itself"
         case .endOfTrack?: KidsSleep.endOfStory.title(isStory: player.book != nil, chapters: !(player.book?.chapters.isEmpty ?? true))
         case nil: nil
+        }
+    }
+}
+
+/// A read-only timeline. For stories the position is relative to the whole book.
+private struct KidsPlaybackPosition: View {
+    let player: MusicPlayer
+
+    var body: some View {
+        let elapsed = player.bookPositionMs.map { Double($0) / 1000 } ?? player.elapsed
+        let duration = player.book.map { Double($0.durationMs) / 1000 } ?? player.duration
+        VStack(spacing: AppTheme.Space.xs) {
+            ProgressBar(
+                fraction: duration > 0 ? min(1, elapsed / duration) : 0, track: KidsTheme.track,
+                fill: KidsTheme.progress, height: 12)
+            HStack {
+                Text(MusicTime.clock(elapsed))
+                Spacer()
+                if player.isLoading {
+                    ProgressView().tint(KidsTheme.words)
+                }
+                Spacer()
+                Text("-" + MusicTime.clock(max(0, duration - elapsed)))
+            }
+            .font(.headline.monospacedDigit())
+            .foregroundStyle(KidsTheme.words.opacity(0.85))
+        }
+        // Keep drags over the position from turning into a navigation swipe on iPad.
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0).onChanged { _ in })
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Position")
+        .accessibilityValue("\(MusicTime.clock(elapsed)) of \(MusicTime.clock(duration))")
+        .accessibilityIdentifier("kids.player.position")
+    }
+}
+
+private struct KidsStoryRestartButton: View {
+    let book: MusicBook
+    let identifier: String
+    var beforeRestart: () -> Void = {}
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        KidsPlayButton(title: "Start from Beginning", symbol: AppSymbol.startOver, horizontalPadding: 20) {
+            beforeRestart()
+            app.listen(to: book, fromBeginning: true)
+        }
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+private struct KidsStorySkipButtons: View {
+    let player: MusicPlayer
+    let size: CGFloat
+
+    var body: some View {
+        KidsRoundButton(symbol: "gobackward.15", label: "Back 15 seconds", size: size) { player.skip(by: -15) }
+            .accessibilityIdentifier("kids.player.back")
+        KidsRoundButton(symbol: "goforward.30", label: "Forward 30 seconds", size: size) { player.skip(by: 30) }
+    }
+}
+
+private struct KidsSleepTimerButton: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var choosesSleep = false
+
+    var body: some View {
+        let player = app.music.player
+        Button {
+            choosesSleep = true
+        } label: {
+            HStack(spacing: AppTheme.Space.s) {
+                Image(systemName: player.sleepTimer == nil ? "moon.zzz" : "moon.zzz.fill")
+                    .font(.title2.weight(.semibold))
+                if case .at(let moment) = player.sleepTimer {
+                    Text(timerInterval: Date()...max(Date(), moment), countsDown: true)
+                        .font(.headline.monospacedDigit())
+                } else if player.sleepTimer == .endOfTrack {
+                    Image(systemName: "checkmark")
+                        .font(.headline.weight(.bold))
+                }
+            }
+            .foregroundStyle(player.sleepTimer == nil ? KidsTheme.words : KidsTheme.tab(.stories))
+            .padding(.horizontal, AppTheme.Space.m)
+            .frame(minWidth: 60, minHeight: 60)
+            .background(.ultraThinMaterial, in: Capsule())
+            .background(Color.black.opacity(0.25), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.lobbyPill)
+        .accessibilityLabel("Sleep timer")
+        .accessibilityValue(player.sleepTimer == nil ? "Off" : "On")
+        .accessibilityIdentifier("kids.player.sleep")
+        .sheet(isPresented: $choosesSleep) {
+            KidsSleepChoices()
+                .environment(app)
+                #if os(iOS)
+                .presentationDetents(sizeClass == .compact ? [.medium, .large] : [.large])
+                #endif
         }
     }
 }
