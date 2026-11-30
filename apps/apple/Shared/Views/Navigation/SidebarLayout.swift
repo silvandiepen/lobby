@@ -150,24 +150,24 @@ struct SidebarLayout: View {
 
     private func detail(query: String) -> some View {
         @Bindable var appBindable = app
-    NavigationStack(path: $appBindable.libraryPath) {
-        Group {
-            if !query.trimmingCharacters(in: .whitespaces).isEmpty || app.isSearching {
-                SearchResultsView(query: $appBindable.searchText)
-                    .navigationTitle("Search")
-            } else {
-                // Another place in the sidebar is another page.
-                root.modifier(SectionChange(section: app.sidebarSelection ?? .library))
+        return NavigationStack(path: $appBindable.libraryPath) {
+            Group {
+                if !query.trimmingCharacters(in: .whitespaces).isEmpty || app.isSearching {
+                    SearchResultsView(query: $appBindable.searchText)
+                        .navigationTitle("Search")
+                } else {
+                    // Another place in the sidebar is another page.
+                    root.modifier(SectionChange(section: app.sidebarSelection ?? .library))
+                }
             }
+            #if os(macOS)
+            .returns(isInFront: app.libraryPath.isEmpty)
+            #endif
+            .lobbyDestinations()
         }
-        #if os(macOS)
-        .returns(isInFront: app.libraryPath.isEmpty)
-        #endif
-        .lobbyDestinations()
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .nowPlayingBar()
-    .opensFromTiles()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .nowPlayingBar()
+        .opensFromTiles()
     }
 
     /// The id under which the main library's own categories fold.

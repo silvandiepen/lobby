@@ -207,6 +207,16 @@ private struct MusicDetailSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .clipped()
+            .mask {
+                VStack(spacing: 0) {
+                    if !isNearTop {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                            .frame(height: AppTheme.Space.l)
+                    }
+                    Rectangle()
+                }
+            }
             .background {
                 GeometryReader { proxy in
                     ZStack(alignment: .top) {
@@ -219,7 +229,7 @@ private struct MusicDetailSurface: ViewModifier {
                     .ignoresSafeArea(edges: .top)
                 }
             }
-            .clearTop(cover != nil && isNearTop)
+            .clearTop(cover != nil)
             .onScrollGeometryChange(for: Bool.self) {
                 $0.contentOffset.y + $0.contentInsets.top < 6
             } action: { _, atTop in
