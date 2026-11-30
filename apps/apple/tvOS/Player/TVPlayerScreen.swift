@@ -18,7 +18,7 @@ struct TVPlayerScreen: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            switch TVPlayerSurface(stage: model.stage, isBeingPrepared: model.preparing != nil) {
+            switch TVPlayerSurface(stage: model.stage, isBeingPrepared: model.preparing != nil || model.showsStartupArtwork) {
             case .system:
                 TVSystemPlayer(
                     model: model, notice: monitor.notice, offersSkipIntro: model.offersSkipIntro,
@@ -33,8 +33,13 @@ struct TVPlayerScreen: View {
                 SubtitleOverlay(model: model)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 240)
-                controls
-                    .onExitCommand(perform: model.stage == .playing ? nil : close)
+                if model.showsStartupArtwork {
+                    PlayerLoadingScreen(model: model, close: close)
+                        .onExitCommand(perform: close)
+                } else {
+                    controls
+                        .onExitCommand(perform: model.stage == .playing ? nil : close)
+                }
             }
             if model.showsReconnecting {
                 ReconnectingNotice(model: model)
@@ -60,24 +65,10 @@ struct TVPlayerScreen: View {
     @ViewBuilder
     private var controls: some View {
         switch model.stage {
-        case .loading:
-            TVPlayerMessage(
-                symbol: nil, title: Patience.askingToPlay(waited: monitor.askingFor), text: model.request.title
-            ) {
-                Button("Cancel", action: close)
-            }
-        case .preparing where model.isForKids:
-            TVPlayerMessage(symbol: nil, title: "Almost ready", text: "") { Button("Back", action: close) }
+        case .loading, .preparing:
+            EmptyView()
         case .failed where model.isForKids:
             TVPlayerMessage(symbol: nil, showsSpinner: false, title: "This one does not work right now", text: "") { Button("Back", action: close) }
-        case .preparing(let progress):
-            TVPlayerMessage(
-                symbol: nil, progress: progress,
-                title: progress == nil ? "Waiting for Lobby Server" : "Lobby Server is getting this ready to play",
-                text: "Files in a format Apple devices cannot open are repackaged once. Next time it starts at once."
-            ) {
-                Button("Cancel", action: close)
-            }
         case .failed(let message):
             TVPlayerMessage(symbol: "exclamationmark.triangle.fill", title: "This cannot be played right now", text: message) {
                 Button("Try Again", systemImage: AppSymbol.refresh) { model.tryAgain() }

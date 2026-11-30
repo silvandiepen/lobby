@@ -11,7 +11,7 @@ struct MacPlayerScreen: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            MacPlayerView(model: model, usesOwnTransport: model.preparing != nil)
+            MacPlayerView(model: model, usesOwnTransport: model.isForKids || model.preparing != nil || model.showsStartupArtwork)
                 .ignoresSafeArea()
             PictureSubtitleOverlay(model: model)
                 .ignoresSafeArea()
@@ -32,7 +32,11 @@ struct MacPlayerScreen: View {
             RemoteToastView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(.top, 40)
-            if model.preparing != nil {
+            if model.showsStartupArtwork {
+                PlayerLoadingScreen(model: model) { close() }
+            } else if model.isForKids {
+                KidsVideoTransport(model: model) { close() }
+            } else if model.preparing != nil {
                 // The server is still writing the copy: the film's own bar instead of AVKit's,
                 // which would show a live broadcast.
                 PreparingTransport(model: model) { close() }

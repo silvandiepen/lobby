@@ -9,20 +9,8 @@ struct PlayerStatusView: View {
 
     var body: some View {
         switch model.stage {
-        case .loading, .playing, .ended:
+        case .loading, .preparing, .playing, .ended:
             EmptyView()
-        case .preparing where model.isForKids:
-            VStack(spacing: AppTheme.Space.l) {
-                ProgressView()
-                    .controlSize(.large)
-                Text("Almost ready")
-                    .font(.system(.title, design: .rounded, weight: .heavy))
-                Button("Back", action: close)
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-            }
-            .panel()
-            .accessibilityIdentifier("player.preparing")
         case .failed where model.isForKids:
             VStack(spacing: AppTheme.Space.l) {
                 Text("This one does not work right now")
@@ -35,25 +23,6 @@ struct PlayerStatusView: View {
             }
             .panel()
             .accessibilityIdentifier("player.failed")
-        case .preparing(let progress):
-            VStack(spacing: AppTheme.Space.m) {
-                if let progress {
-                    ProgressView(value: progress)
-                        .frame(width: 220)
-                } else {
-                    ProgressView()
-                }
-                Text(progress == nil ? "Waiting for Lobby Server" : "Lobby Server is getting this ready to play")
-                    .font(.headline)
-                Text("Files in a format Apple devices cannot open are repackaged once. Next time it starts at once.")
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
-                    .opacity(0.75)
-                Button("Cancel", action: close)
-                    .buttonStyle(.bordered)
-            }
-            .panel()
-            .accessibilityIdentifier("player.preparing")
         case .failed(let message):
             VStack(spacing: AppTheme.Space.m) {
                 Image(systemName: "exclamationmark.triangle.fill")

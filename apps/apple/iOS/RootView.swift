@@ -39,7 +39,8 @@ struct RootView: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: app.player == nil) { wasClosed, isClosed in wasClosed && !isClosed }
         .background(PlayerPresenter(
             model: app.player, isFinished: app.player?.isFinished ?? false,
-            usesOwnTransport: app.player?.preparing != nil, showsEnding: app.player?.ending != nil))
+            usesOwnTransport: app.player?.isForKids == true || app.player?.preparing != nil,
+            showsLoading: app.player?.showsStartupArtwork == true, showsEnding: app.player?.ending != nil))
         .musicPlayerSheet()
         .speakerRemoteSheet()
         .alert(
