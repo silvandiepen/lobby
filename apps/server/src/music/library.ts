@@ -86,6 +86,7 @@ export class MusicLibrary {
 
   /** Readies the caches and keeps the library in step with its folders. */
   async start(): Promise<void> {
+    this.catalogue.regroupNumberedAlbums();
     this.progress.prune();
     await this.copies.start();
     await this.covers.tidy();
