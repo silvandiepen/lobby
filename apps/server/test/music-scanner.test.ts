@@ -156,6 +156,102 @@ describe("audio scanner", () => {
     expect(tracks.find((one) => one.title === "B")?.disc).toBe(2);
   });
 
+  it("groups titled disc folders across featured credits and keeps a separate copy", async () => {
+    const disc1 = "Collection [Disc 01]";
+    const disc2 = "Collection [Disc 02]";
+    makeAudio(join(album(disc1), "01.mp3"), queen("Intro", 1, { album: disc1, disc: "1" }));
+    makeAudio(join(album(disc2), "01.mp3"), queen("Finale", 1, { album: disc2, disc: "1" }));
+    makeAudio(
+      join(f.music, "Queen Featuring Guest", disc1, "02.mp3"),
+      queen("Duet", 2, {
+        album: disc1,
+        artist: "Queen Featuring Guest",
+        album_artist: "Queen Featuring Guest",
+      }),
+    );
+    makeAudio(
+      join(f.music, "Other Rip", "Queen", disc1, "01.mp3"),
+      queen("Alternate", 1, { album: disc1 }),
+    );
+    makeAudio(join(album("Collection 2"), "01.mp3"), queen("Sequel", 1, { album: "Collection 2" }));
+    await f.scan();
+
+    const { albums, tracks, artists } = await all();
+    const main = albums.find((one) => one.trackCount === 3);
+    expect(main).toMatchObject({ title: "Collection", artistCredit: "Queen", discCount: 2 });
+    expect(albums.map((one) => one.title).sort()).toEqual([
+      "Collection",
+      "Collection",
+      "Collection 2",
+    ]);
+    expect(tracks.find((one) => one.title === "Finale")).toMatchObject({
+      albumId: main?.id,
+      disc: 2,
+      track: 1,
+    });
+    const duet = tracks.find((one) => one.title === "Duet");
+    expect(duet).toMatchObject({
+      albumId: main?.id,
+      disc: 1,
+      track: 2,
+      artistCredit: "Queen Featuring Guest",
+    });
+    expect(duet?.artistIds).toContain(artists.find((one) => one.name === "Guest")?.id);
+  });
+
+  it("regroups already indexed discs and preserves track IDs and the main album ID", async () => {
+    const disc1 = "Collection [Disc 01]";
+    const disc2 = "Collection [Disc 02]";
+    // Start with the separate catalogue rows an older index already had.
+    makeAudio(
+      join(album(disc1), "01.mp3"),
+      queen("Intro", 1, { album: "Old first disc", disc: "1" }),
+    );
+    makeAudio(
+      join(album(disc1), "02.mp3"),
+      queen("Verse", 2, { album: "Old first disc", disc: "1" }),
+    );
+    makeAudio(
+      join(album(disc2), "01.mp3"),
+      queen("Finale", 1, { album: "Old second disc", disc: "1" }),
+    );
+    await f.scan();
+    const before = await all();
+    const lead = before.albums.find((one) => one.trackCount === 2);
+    const retired = before.albums.find((one) => one.trackCount === 1);
+    if (!lead || !retired) throw new Error("Expected two legacy albums");
+    f.library.viewers.setFavourite(f.profile, retired.id, "album", true, f.clock.now);
+    f.db.run(
+      "update music_track set tags_json = json_set(tags_json, '$.album', ?) where album_id = ?",
+      [disc1, lead.id],
+    );
+    f.db.run(
+      "update music_track set tags_json = json_set(tags_json, '$.album', ?) where album_id = ?",
+      [disc2, retired.id],
+    );
+
+    f.library.catalogue.regroupNumberedAlbums();
+
+    const delta = await all(before.cursor);
+    expect(delta.albums).toHaveLength(1);
+    expect(delta.albums[0]).toMatchObject({
+      id: lead?.id,
+      title: "Collection",
+      trackCount: 3,
+      discCount: 2,
+    });
+    expect(delta.removed).toContain(retired.id);
+    expect(f.library.viewers.favourites(f.profile, 0)).toMatchObject([
+      { itemId: lead.id, kind: "album", favourite: true },
+    ]);
+    expect(delta.tracks.map((one) => one.id).sort()).toEqual(
+      before.tracks.map((one) => one.id).sort(),
+    );
+    expect(delta.tracks.find((one) => one.title === "Finale")?.disc).toBe(2);
+    f.library.catalogue.regroupNumberedAlbums();
+    expect((await all(delta.cursor)).tracks).toEqual([]);
+  });
+
   it("makes books with chapters, from one file or several", async () => {
     makeAudio(join(f.books, "Milne/Pooh.m4b"), {
       seconds: 2,

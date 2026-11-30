@@ -112,6 +112,13 @@ Audio folders are in the same `roots` list of the config, but the server keeps t
 
 A track is its file: its id survives a move (fingerprint), a new tag, and both at once (same codec, length and title as exactly one missing file). An album is known by its MusicBrainz release id, else as a compilation by name, else by folder and title, so two albums of one name stay apart. An album whose every track gets another key keeps its id. Artist tags are split only at separators that are never part of a name (`;`, ` / `, "feat."). Books know authors and readers as text, apart from the artists.
 
+An album tag ending with an explicit disc number gives Lobby the release title and disc position.
+Matching titled disc folders may be siblings. In artist-organized folders, a featured credit can
+point to the same release as its lead artist. A MusicBrainz release ID still takes precedence,
+and the scope of the folder separates distinct copies. Existing numbered albums are regrouped
+from the catalogue on startup. The largest existing fragment can keep its album ID, and track
+IDs and track credits stay with the files.
+
 Copies for mobile data and for formats Apple does not play are AAC at 256 or 128 kbit/s, one at a time at low priority, in a cache with its own limit. The index of the file gets its room in advance instead of `faststart`, which would write each file twice on the Pi's slow disk. Covers stay where they are; only scaled versions are kept. Scan results are written a hundred files at a time for the same reason. ffmpeg is only let loose on audio formats and local files, so a text file named `.mp3` cannot point at other files.
 
 No service is asked anything in this version. Downloads a manager puts on a device stay films only: `device_wanted.item_id` refers to the films' `item` table, so audio needs a second list (a table with artist, album, book and playlist entries, and reports with a quality per file) rather than a fitted-in kind.

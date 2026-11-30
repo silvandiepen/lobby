@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { randomUUID } from "node:crypto";
 import type { Database } from "../db/database.ts";
-import { baseOf, nameKey, sortKey } from "./names.ts";
+import { baseOf, dirOf, nameKey, sortKey } from "./names.ts";
 import { withOverrides } from "./tags.ts";
 import {
   readMusicOverrides,
@@ -72,20 +72,53 @@ export function parseTags(json: string | null): AudioTags {
   return JSON.parse(json) as AudioTags;
 }
 
-/**
- * Which album a track is on.
- *
- * A release id from MusicBrainz says it exactly. A compilation is known by its name, since
- * its tracks may be spread over their artists' folders. Anything else is an album in its
- * folder: two albums of the same name ("Greatest Hits", or a FLAC and an MP3 rip) stay apart.
- */
-export function albumKey(tags: AudioTags, sourceId: string, albumDir: string): string | null {
+/** An explicit disc suffix, as opposed to a title that simply ends in a number. */
+function numberedAlbum(title: string | null): { title: string; disc: number } | null {
+  const match = /^(\S.*?)\s+(?:[-–]\s+)?[([]?(?:cd|dis[ck])[ ._-]*(\d{1,2})[)\]]?$/i.exec(
+    title ?? "",
+  );
+  const name = match?.[1]?.trim();
+  const disc = Number(match?.[2] ?? 0);
+  return name && disc > 0 ? { title: name, disc } : null;
+}
+
+function albumTags(row: TrackRow): AudioTags {
+  const changes = readMusicOverrides(row.override_json);
+  const tags = withOverrides(parseTags(row.tags_json), changes);
+  const part = numberedAlbum(tags.album);
+  if (part === null) return tags;
+  return { ...tags, album: part.title, disc: changes.disc === undefined ? part.disc : tags.disc };
+}
+
+/** A release ID wins. Otherwise keep releases scoped to the folder, including sibling disc
+ * folders that repeat the release title and disc number from the tags. */
+function albumKey(tags: AudioTags, sourceId: string, albumDir: string): string | null {
   if (tags.album === null) return null;
-  const title = nameKey(tags.album);
+  const part = numberedAlbum(tags.album);
+  const title = nameKey(part?.title ?? tags.album);
   if (tags.albumMbid !== null) return key("mb", tags.albumMbid);
   const artists = tags.albumArtists.map(nameKey).join("|");
+  if (part !== null) {
+    const folder = numberedAlbum(baseOf(albumDir));
+    const parent = dirOf(albumDir);
+    const credit = tags.albumArtistCredit ?? tags.artistCredit;
+    const lead = nameKey(tags.albumArtists[0] ?? tags.artists[0] ?? "");
+    const guest = /\b(?:feat\.?|ft\.?|featuring)\s/i.test(credit);
+    const owner = guest ? lead : artists || (tags.compilation ? "" : lead);
+    if (folder?.disc === part.disc && nameKey(folder.title) === title) {
+      // Some library organisers name the parent after the full credit, including guests.
+      const parentIsArtist = owner !== "" && nameKey(baseOf(parent)) === nameKey(credit);
+      return key(
+        parentIsArtist ? "artist-discs" : "sibling-discs",
+        sourceId,
+        parentIsArtist ? dirOf(parent) : parent,
+        owner,
+        title,
+      );
+    }
+    return key("folder-discs", sourceId, albumDir, owner, title);
+  }
   if (tags.compilation) return key("va", artists, title);
-  // At the top of a library folder there is no album folder to tell albums apart by.
   const who = artists || (albumDir === "" ? nameKey(tags.artists[0] ?? "") : "");
   return key("dir", sourceId, albumDir, who, title);
 }
@@ -230,6 +263,57 @@ export class MusicCatalogue {
     });
   }
 
+  /** Reapply the numbered-disc rule to stored tags once, without probing or changing files. */
+  regroupNumberedAlbums(): void {
+    if (this.db.getMeta("music_numbered_albums") === "1") return;
+    this.change(() => {
+      const tracks = this.db.all<TrackRow>(
+        `with tagged as (
+           select music_track.*, music_source.hint,
+             coalesce(json_extract(music_track.override_json, '$.album'),
+                      json_extract(music_track.tags_json, '$.album')) as album_title
+           from music_track
+           join music_source on music_source.id = music_track.source_id
+           where music_source.hint = 'music' and music_track.tags_json is not null
+         )
+         select * from tagged where album_title like '%disc%' or album_title like '%disk%'
+           or album_title like '%cd%'`,
+      );
+      const releases = new Map<string, TrackRow[]>();
+      for (const row of tracks) {
+        const tags = withOverrides(parseTags(row.tags_json), readMusicOverrides(row.override_json));
+        if (numberedAlbum(tags.album) === null) continue;
+        const ident = albumKey(tags, row.source_id, row.album_dir);
+        if (ident === null) continue;
+        const group = releases.get(ident);
+        if (group) group.push(row);
+        else releases.set(ident, [row]);
+      }
+      for (const [ident, group] of releases) {
+        if (!this.db.get("select id from music_album where ident_key = ?", [ident])) {
+          const counts = new Map<string, number>();
+          for (const row of group) {
+            if (row.album_id !== null)
+              counts.set(row.album_id, (counts.get(row.album_id) ?? 0) + 1);
+          }
+          for (const [id, count] of [...counts].sort(
+            ([a, x], [b, y]) => y - x || a.localeCompare(b),
+          )) {
+            const total = this.db.get<{ n: number }>(
+              "select count(*) as n from music_track where album_id = ?",
+              [id],
+            );
+            if (total?.n !== count) continue;
+            this.db.run("update music_album set ident_key = ? where id = ?", [ident, id]);
+            break;
+          }
+        }
+        for (const row of group) this.link(row.id);
+      }
+      this.db.setMeta("music_numbered_albums", "1");
+    });
+  }
+
   /** Works a track out again from its tags and what a manager changed. */
   link(trackId: string): void {
     this.change(() => {
@@ -240,7 +324,12 @@ export class MusicCatalogue {
         [trackId],
       );
       if (!row) return;
-      const tags = withOverrides(parseTags(row.tags_json), readMusicOverrides(row.override_json));
+      const changes = readMusicOverrides(row.override_json);
+      const tags = withOverrides(parseTags(row.tags_json), changes);
+      const disc =
+        row.hint === "music" && changes.disc === undefined
+          ? (numberedAlbum(tags.album)?.disc ?? tags.disc)
+          : tags.disc;
 
       let albumId: string | null = null;
       let bookId: string | null = null;
@@ -263,7 +352,7 @@ export class MusicCatalogue {
           tags.title,
           tags.titleSort === null ? sortKey(tags.title) : nameKey(tags.titleSort),
           tags.artistCredit,
-          tags.disc,
+          disc,
           tags.track,
           tags.year,
           JSON.stringify(tags.genres),
@@ -406,7 +495,10 @@ export class MusicCatalogue {
       .all<TrackRow>(`select * from music_track where ${column} = ? ${ORDER}`, [id])
       .map((row) => ({
         ...row,
-        tags: withOverrides(parseTags(row.tags_json), readMusicOverrides(row.override_json)),
+        tags:
+          column === "album_id"
+            ? albumTags(row)
+            : withOverrides(parseTags(row.tags_json), readMusicOverrides(row.override_json)),
       }));
   }
 
@@ -441,7 +533,11 @@ export class MusicCatalogue {
     const title = mostCommon(tracks.map((track) => track.tags.album ?? "")) ?? "";
     const albumSort = tracks.find((track) => track.tags.albumSort)?.tags.albumSort ?? null;
 
-    const lead = tracks.find((track) => track.tags.albumArtists.length > 0)?.tags;
+    const albumArtistKey = (tags: AudioTags): string => tags.albumArtists.map(nameKey).join("|");
+    const commonCredit = mostCommon(
+      tracks.map((track) => albumArtistKey(track.tags)).filter(Boolean),
+    );
+    const lead = tracks.find((track) => albumArtistKey(track.tags) === commonCredit)?.tags;
     const primary = new Set(tracks.map((track) => nameKey(track.tags.artists[0] ?? "")));
     const compilation =
       tracks.some((track) => track.tags.compilation) || (!lead && primary.size > 1);
