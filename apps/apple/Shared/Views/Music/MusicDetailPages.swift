@@ -77,7 +77,9 @@ struct MusicAlbumView: View {
                                 MusicFavouriteButton(id: album.id, kind: .album)
                                 MusicDownloadButton(collectionID: album.id) { music.download(album) }
                                 SpeakerPlayOnButton(audio: .album(album))
-                                Menu {
+                                KidsFriendlyMenu(
+                                    target: .music(.album, album.id), marked: album.kidsFriendly
+                                ) {
                                     MusicTrackMenu(tracks: tracks)
                                     if let artist = album.artistIds.first {
                                         NavigationLink(value: Route.musicArtist(artist)) {
@@ -233,6 +235,20 @@ struct MusicBookView: View {
                                 MusicDownloadButton(collectionID: book.id) { music.download(book) }
                                 SpeakerPlayOnButton(audio: .story(book))
                                 SpeedMenu()
+                                if app.isOwnerManager, !app.isKidsMode, book.kidsFriendly != nil {
+                                    KidsFriendlyMenu(
+                                        target: .music(.book, book.id), marked: book.kidsFriendly
+                                    ) {
+                                        EmptyView()
+                                    } label: {
+                                        Image(systemName: "ellipsis.circle")
+                                            .font(.title2)
+                                            .frame(width: 44, height: 44)
+                                    }
+                                    .menuStyle(.button)
+                                    .buttonStyle(.lobbyIcon)
+                                    .accessibilityLabel("More")
+                                }
                             }
                             .foregroundStyle(.primary)
                         }

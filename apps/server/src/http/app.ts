@@ -98,7 +98,7 @@ import { homeGuard, isNearby, isTailnet, peerAddress } from "./home.ts";
 import { BusyError } from "../gate.ts";
 import { createAssetLookup } from "./playback-assets.ts";
 import type { VideoTags } from "../library/video-tags.ts";
-import { musicSourcesFor } from "../music/kids.ts";
+import { musicScopeFor, musicSourcesFor, type MusicScope } from "../music/kids.ts";
 import { mediaTypeFor } from "./range.ts";
 import { serveLibraryFile } from "./serve-file.ts";
 
@@ -176,7 +176,7 @@ export interface AppEnv {
     /** What the device may see; null for a device without limits. */
     kids: KidsView | null;
     /** The music folders a child hears; null for everything. */
-    musicSources: string[] | null;
+    musicScope: MusicScope | null;
   };
 }
 
@@ -428,14 +428,17 @@ function cookieValue(header: string | undefined, name: string): string | undefin
   return undefined;
 }
 
-/** @param scope the kids viewer the cursor is for; left out for a device without limits */
+// Older snapshots do not have the explicit Kids-friendly field.
+const VIDEO_CURSOR_VERSION = 1;
+
+/** @param scope the kids viewer the cursor is for, or empty for a device without limits */
 function encodeCursor(
   serverId: string,
   position: { revision: number; id: string },
   scope: string,
 ): string {
   return Buffer.from(
-    JSON.stringify([serverId, position.revision, position.id, ...(scope === "" ? [] : [scope])]),
+    JSON.stringify([serverId, position.revision, position.id, scope, VIDEO_CURSOR_VERSION]),
   ).toString("base64url");
 }
 
@@ -447,7 +450,8 @@ function decodeCursor(
   try {
     const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
     if (!Array.isArray(parsed)) return "reset";
-    const [server, revision, id, scope = ""] = parsed as unknown[];
+    const [server, revision, id, scope, version] = parsed as unknown[];
+    if (version !== VIDEO_CURSOR_VERSION) return "reset";
     if (server !== serverId || typeof revision !== "number" || typeof id !== "string")
       return "reset";
     return typeof scope === "string" ? { revision, id, scope } : "reset";
@@ -680,7 +684,7 @@ export function createApp(deps: AppDeps, entrance: "home" | "outside" = "home"):
         const plan = control.plan(profileId);
         if (!plan.music) return null;
         const state = control.state(profileId, deviceId, control.isAway(deviceId, false));
-        return { allowed: state.listening, sources: musicSourcesFor(db, plan.musicSourceIds) };
+        return { allowed: state.listening, scope: musicScopeFor(db, plan.musicSourceIds) };
       },
     };
     const listening = hub.kids.listening;

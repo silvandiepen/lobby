@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Database } from "../db/database.ts";
 import { VARIOUS_ARTISTS } from "./catalogue.ts";
-import { inSources } from "./kids.ts";
+import { inMusicScope, markedAudioTrack, type MusicScope } from "./kids.ts";
 import { nameKey, sortKey } from "./names.ts";
 import { COMPACT_KBPS, isCompactAlready } from "./copies.ts";
 import {
@@ -39,6 +39,7 @@ export interface ApiAlbum {
   addedAt: number;
   /** From a folder marked for the children (every one of its songs is). */
   kids: boolean;
+  kidsFriendly: boolean;
 }
 
 export interface ApiTrack {
@@ -97,6 +98,7 @@ export interface ApiBook {
   addedAt: number;
   /** From a folder marked for the children. */
   kids: boolean;
+  kidsFriendly: boolean;
   parts: { trackId: string; startMs: number; durationMs: number | null }[];
   chapters: {
     title: string | null;
@@ -306,7 +308,8 @@ export class MusicReader {
           coverId: row.cover_id,
           mbid: row.mbid,
           addedAt: row.added_at,
-          kids: kids.has(row.id),
+          kids: changes.kidsFriendly === true || kids.has(row.id),
+          kidsFriendly: changes.kidsFriendly === true,
         };
       });
   }
@@ -337,7 +340,7 @@ export class MusicReader {
     return this.db
       .all<TrackRow>(
         `select music_track.*, (music_track.available = 1 and music_source.available = 1) as reachable,
-           music_source.kids as kids
+           (music_source.kids = 1 or ${markedAudioTrack}) as kids
          from json_each(?) as wanted
          cross join music_track on music_track.id = wanted.value
          cross join music_source on music_source.id = music_track.source_id
@@ -436,7 +439,8 @@ export class MusicReader {
           durationMs: row.duration_ms,
           coverId: row.cover_id,
           addedAt: row.added_at,
-          kids: kids.has(row.id),
+          kids: changes.kidsFriendly === true || kids.has(row.id),
+          kidsFriendly: changes.kidsFriendly === true,
           ...layOut(parts.get(row.id) ?? []),
         };
       });
@@ -446,7 +450,7 @@ export class MusicReader {
   page(
     after: { revision: number; id: string } | null,
     limit: number,
-    sources: string[] | null = null,
+    scope: MusicScope | null = null,
   ): MusicPage {
     const current = Number(this.db.getMeta("music_revision") ?? "0");
     const from = after ?? { revision: 0, id: "" };
@@ -464,7 +468,7 @@ export class MusicReader {
     const visible: Record<MusicKind, string[]> = { artist: [], album: [], track: [], book: [] };
     const removed: string[] = [];
     for (const row of page) {
-      if (row.removed === 0 && inSources(this.db, row.kind, row.id, sources)) {
+      if (row.removed === 0 && inMusicScope(this.db, row.kind, row.id, scope)) {
         visible[row.kind].push(row.id);
       } else if (after !== null) {
         removed.push(row.id);
@@ -493,16 +497,16 @@ export class MusicReader {
     );
   }
 
-  tracksOfAlbum(id: string, sources: string[] | null = null): ApiTrack[] {
-    return this.ordered("album_id = ?", id, sources);
+  tracksOfAlbum(id: string, scope: MusicScope | null = null): ApiTrack[] {
+    return this.ordered("album_id = ?", id, scope);
   }
 
-  tracksOfBook(id: string, sources: string[] | null = null): ApiTrack[] {
-    return this.ordered("book_id = ?", id, sources);
+  tracksOfBook(id: string, scope: MusicScope | null = null): ApiTrack[] {
+    return this.ordered("book_id = ?", id, scope);
   }
 
   /** Albums under their own name or with them on a track. */
-  albumsOfArtist(id: string, sources: string[] | null = null): ApiAlbum[] {
+  albumsOfArtist(id: string, scope: MusicScope | null = null): ApiAlbum[] {
     return this.albums(
       this.db
         .all<{ id: string }>(
@@ -514,14 +518,14 @@ export class MusicReader {
           [id],
         )
         .map((row) => row.id)
-        .filter((album) => inSources(this.db, "album", album, sources)),
+        .filter((album) => inMusicScope(this.db, "album", album, scope)),
     );
   }
 
   private ordered(
     where: "album_id = ?" | "book_id = ?",
     id: string,
-    sources: string[] | null,
+    scope: MusicScope | null,
   ): ApiTrack[] {
     return this.tracks(
       this.db
@@ -530,7 +534,7 @@ export class MusicReader {
           [id],
         )
         .map((row) => row.id)
-        .filter((track) => inSources(this.db, "track", track, sources)),
+        .filter((track) => inMusicScope(this.db, "track", track, scope)),
     );
   }
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { inMusicScope, type MusicScope } from "../music/kids.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { AuthError, type Device } from "../auth/devices.ts";
 import type { WakeConfig } from "../config.ts";
@@ -126,7 +127,7 @@ export interface SpeakerAsker {
 export type ListenCheck = (
   profileId: string,
   deviceId: string,
-) => { allowed: boolean; sources: string[] | null } | null;
+) => { allowed: boolean; scope: MusicScope | null } | null;
 
 export interface SpeakerPlayRequest {
   profileId: string;
@@ -227,7 +228,7 @@ export class SpeakerService {
   private scanning: Promise<void> | null = null;
   private stopped = false;
   /** A child's plan: whether it may listen now. Set by the server. */
-  listen: ListenCheck = () => ({ allowed: true, sources: null });
+  listen: ListenCheck = () => ({ allowed: true, scope: null });
 
   constructor(options: SpeakerOptions) {
     this.options = options;
@@ -658,13 +659,7 @@ export class SpeakerService {
     if (!may.allowed) {
       throw new ApiError("forbidden", "This is not for now.", { reason: "kids_mode" });
     }
-    const sources = may.sources;
-    if (sources === null) return;
-    const outside = this.options.db.get(
-      `select 1 as x from music_track where id in (select value from json_each(?))
-         and source_id not in (select value from json_each(?)) limit 1`,
-      [JSON.stringify(tracks), JSON.stringify(sources)],
-    );
+    const outside = tracks.some((id) => !inMusicScope(this.options.db, "track", id, may.scope));
     if (outside) throw new ApiError("not_found", "There is nothing here for this viewer.");
   }
 
@@ -928,6 +923,9 @@ export class SpeakerService {
     const track = play.tracks[play.index];
     const row = this.row(play.speakerId);
     if (!track) throw new ApiError("not_found", "There is no such track.");
+    if (this.viewer(play.profileId)?.kids === true) {
+      this.checkChild(play.profileId, play.startedBy, [track.id]);
+    }
     const file = this.options.db.get<{
       rel_path: string;
       available: number;
@@ -1115,7 +1113,14 @@ export class SpeakerService {
       }
       if (!kids || this.viewer(play.profileId)?.kids !== true) continue;
       const may = this.listen(play.profileId, play.startedBy);
-      if (may?.allowed === true) continue;
+      const track = play.tracks[play.index];
+      if (
+        may?.allowed === true &&
+        track &&
+        inMusicScope(this.options.db, "track", track.id, may.scope)
+      ) {
+        continue;
+      }
       void this.run(play.speakerId, async () => {
         if (this.plays.get(play.speakerId) !== play) return;
         log.info("Stopped a child's music on a speaker: its plan does not allow it now", {

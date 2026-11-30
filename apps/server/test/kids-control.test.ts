@@ -1206,6 +1206,49 @@ describe("the grown-ups' answers", () => {
       expect((await library(tablet.token)).albums).toEqual([]);
     });
 
+    it("adds a labeled album and its tracks to the default scope, then removes it", async () => {
+      markLittle(true);
+      const track = trackOf("Music");
+      interface Page {
+        albums: { id: string; title: string; kids: boolean; kidsFriendly: boolean }[];
+        tracks: { id: string; kids: boolean }[];
+        cursor: string;
+        reset: boolean;
+      }
+      const library = (token: string, cursor = "") =>
+        call<Page>(token, "GET", `/v1/music/library?cursor=${encodeURIComponent(cursor)}`);
+      const grownUp = (await library(admin.token)).body;
+      const id = grownUp.albums.find((album) => album.title === "Album")?.id ?? "";
+      const before = (await library(tablet.token)).body;
+      expect(before.albums.map((one) => one.title)).toEqual(["Lullabies"]);
+      expect(await play(track)).toBe(404);
+
+      const mark = (revision: number, kidsFriendly: boolean) =>
+        call(admin.token, "PATCH", `/v1/music/albums/${id}`, { revision, set: { kidsFriendly } });
+      expect((await mark(0, true)).status).toBe(200);
+      const labeled = (await library(tablet.token, before.cursor)).body;
+      expect(labeled.reset).toBe(true);
+      expect(labeled.albums).toContainEqual({
+        ...grownUp.albums.find((album) => album.id === id),
+        kids: true,
+        kidsFriendly: true,
+      });
+      expect(labeled.tracks.find((one) => one.id === track)?.kids).toBe(true);
+      expect(await play(track)).toBe(200);
+      const adultDelta = (await library(admin.token, grownUp.cursor)).body;
+      expect(adultDelta.reset).toBe(false);
+      expect(adultDelta.tracks.find((one) => one.id === track)?.kids).toBe(true);
+
+      await setPlan({ musicSourceIds: [sourceNamed("Little")] });
+      expect(await play(track)).toBe(404);
+      await setPlan({ musicSourceIds: null });
+      expect((await mark(1, false)).status).toBe(200);
+      const cleared = (await library(tablet.token, labeled.cursor)).body;
+      expect(cleared.reset).toBe(true);
+      expect(cleared.albums.map((one) => one.title)).toEqual(["Lullabies"]);
+      expect(await play(track)).toBe(404);
+    });
+
     it("resets the music cursor between all folders and an empty selection", async () => {
       interface Page {
         cursor: string;

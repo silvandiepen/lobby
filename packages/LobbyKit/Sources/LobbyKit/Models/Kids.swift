@@ -99,7 +99,7 @@ public struct KidsFilter: Sendable {
         if item.kind == .extra, let film = catalogue.parent(of: item), film.kind == .movie, !allows(film, in: catalogue) {
             return false
         }
-        if line.contains(where: { allowedItems.contains($0.id) }) { return true }
+        if line.contains(where: { $0.kidsFriendly == true || allowedItems.contains($0.id) }) { return true }
         if ruled.contains(where: { named($0, in: allowedCategories) }) { return true }
         return allows(own)
     }

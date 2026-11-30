@@ -159,7 +159,13 @@ final class ViewerPageModel {
             case .allowed: "Always allowed"
             case .blocked: "Blocked"
             case .byCategory:
-                filter.allowsCategories(of: item, in: app.wholeCatalogue) ? "Allowed by its category" : "Not allowed"
+                if filter.allowsCategories(of: item, in: app.wholeCatalogue) {
+                    "Allowed by its category"
+                } else if item.kidsFriendly == true, filter.allows(item, in: app.wholeCatalogue) {
+                    "Kids friendly"
+                } else {
+                    "Not allowed"
+                }
             }
             return TitleRow(item: item, rule: rule, caption: caption)
         }

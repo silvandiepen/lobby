@@ -620,6 +620,21 @@ export class MusicCatalogue {
   applyOverrides(kind: MusicKind, id: string, overrides: MusicOverrides): void {
     this.change(() => {
       const pending = this.open();
+      if (kind === "album" || kind === "book") {
+        const previous = this.db.get<{ marked: number | null }>(
+          `select json_extract(override_json, '$.kidsFriendly') as marked from music_${kind} where id = ?`,
+          [id],
+        );
+        if ((previous?.marked === 1) !== (overrides.kidsFriendly === true)) {
+          const revision = this.nextRevision();
+          this.db.setMeta("kids_music_labels_revision", String(revision));
+          this.db.run(
+            `update music_change set revision = ? where kind = 'track'
+               and id in (select id from music_track where ${kind}_id = ?)`,
+            [revision, id],
+          );
+        }
+      }
       this.db.run(
         `update music_${kind} set override_json = ?, edit_revision = edit_revision + 1 where id = ?`,
         [Object.keys(overrides).length === 0 ? null : JSON.stringify(overrides), id],

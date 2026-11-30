@@ -898,6 +898,8 @@ interface Item {
   categoryIds: string[];
   /** Of a film, show or video (empty below it): categories that take it in by their studio rule, besides its own. */
   ruleCategoryIds: string[];
+  /** Explicitly labeled for Kids by a server admin. */
+  kidsFriendly: boolean;
   /** Of a film or show (empty below it): who made or showed it as TMDB says, the most important first. "company:3", "network:49". Not sent by older servers. */
   studios: { id: string; name: string }[];
   matchStatus: "unmatched" | "matched" | "needs_review" | "locked" | "personal";
@@ -1191,6 +1193,8 @@ Every change below answers `200` with the new `EditView`, `409 conflict` with th
 `{ "revision": 3, "set": { "title": "Up", "year": null }, "reset": ["overview"] }`
 
 `title` and `sortTitle`: one line of 1 to 300 characters. `year`: 1850 to 2200 or null. `overview`: at most 10000 characters or null. `genres`: at most 20 names of at most 60 characters. `categoryIds`: at least one, all from `GET /v1/categories` (or `categories`, the same by name, for older apps; `reset` calls the field `categories`); a show's categories also apply to its seasons, episodes and extras. `reset` puts fields back to automatic. A new title also changes the order unless `sortTitle` is set. The item's `sortTitle` is the normalised form of what was typed.
+
+For movies, shows and home videos, set `kidsFriendly: true` or clear it with `false` (or include it in `reset`). This is a household-wide label. It works like a title allowance for Kids viewers, including a show's episodes, after item and category blocks are checked. It does not grant access to a guest household or change viewing modes and plans.
 
 ### `GET /v1/items/{id}/artwork-options?kind=<kind>` — Manager. Built.
 
@@ -2453,8 +2457,9 @@ interface Album {
   coverId: string | null;
   mbid: string | null;
   addedAt: number;
-  /** From a folder marked for the children, with every song (D-073). False from a server from before it. */
+  /** Explicitly labeled, or all its tracks are from Kids folders. */
   kids: boolean;
+  kidsFriendly: boolean;
 }
 
 interface Track {
@@ -2484,7 +2489,7 @@ interface Track {
   mbid: string | null;
   addedAt: number;
   available: boolean;
-  /** From a folder marked for the children (D-073). */
+  /** From a Kids folder or part of a labeled album or audiobook. */
   kids: boolean;
   file: {
     /** Changes when the file's bytes change. A download made from another revision is stale. */
@@ -2519,8 +2524,9 @@ interface Book {
   durationMs: number;
   coverId: string | null;
   addedAt: number;
-  /** From a folder marked for the children (D-073). */
+  /** Explicitly labeled, or all its tracks are from Kids folders. */
   kids: boolean;
+  kidsFriendly: boolean;
   /** The files in order; `startMs` is on the book's own line of time. */
   parts: { trackId: string; startMs: number; durationMs: number | null }[];
   /** On the same line of time. Without chapters in the files, one per file; empty for a single file without any. */
@@ -2528,7 +2534,7 @@ interface Book {
 }
 ```
 
-`kids` follows the settings: a folder whose `group` is a Kids group (a name containing "kid" or "kinder") is for the children, and when a manager marks or unmarks one, the apps get its albums, songs and stories again with the new value. An album or book is for the children only when every one of its songs is.
+When a folder or title is marked or unmarked, the catalogue publishes the changed audio rows again. The album or book's `kidsFriendly` field reports the explicit label, independently of folder inheritance. A child's default scope includes the marked folders and labeled albums and books. Without marked folders the existing default is the whole audio catalogue. An explicit folder selection takes precedence over the label, including for tracks, covers and speaker playback. A restricted default audio cursor starts over when the labels change.
 
 Order tracks of an album by `disc` (null is 1), then `track` (null last). An album of one track, or an artist with one, is ordinary.
 
@@ -2598,9 +2604,9 @@ Under `/v1/music/profiles/{profileId}`; `404` for an unknown viewer. Removing a 
 | Kind | Fields |
 | --- | --- |
 | artist | `name`, `sortName` |
-| album | `title`, `sortTitle`, `artists`, `year`, `genres`, `compilation` |
+| album | `title`, `sortTitle`, `artists`, `year`, `genres`, `compilation`, `kidsFriendly` |
 | track | `title`, `sortTitle`, `artists`, `album`, `albumArtists`, `compilation`, `disc`, `track`, `year`, `genres`, `composers` |
-| book | `title`, `sortTitle`, `authors`, `narrators`, `series`, `seriesPosition`, `year`, `genres`, `description` |
+| book | `title`, `sortTitle`, `authors`, `narrators`, `series`, `seriesPosition`, `year`, `genres`, `description`, `kidsFriendly` |
 
 A track's `album`, `albumArtists`, `compilation` or `artists` can move it to another album or artist; ids of the track itself never change.
 
