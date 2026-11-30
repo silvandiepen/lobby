@@ -2081,6 +2081,22 @@ final class AppModel {
         PlayActionBuilder.fileToDownload(for: item, capabilities: environment.capabilities) != nil
     }
 
+    /// Resolve the title again at the point of download, with the same Kids library and
+    /// playback permission used by the page. A show approval also covers its episodes.
+    func kidsDownloadableVideo(_ itemID: String) -> Item? {
+        let library = kidsLibrary.catalogue
+        guard isKidsMode, environment.keepsDownloads, kidsControl.screen.showsFilms,
+              let item = library.item(itemID), [.movie, .episode, .personal].contains(item.kind),
+              canDownload(item) else { return nil }
+        let ids = [item.id, item.parentId, library.show(of: item)?.id].compactMap { $0 }
+        return kidsControl.allowsVideo(of: ids) ? item : nil
+    }
+
+    func performKidsDownload(_ action: DownloadAction, itemID: String) async {
+        guard action != .remove, let item = kidsDownloadableVideo(itemID) else { return }
+        await perform(action, on: item)
+    }
+
     /// Keeps a film or episode on this device. Also what Update does for a copy that is out
     /// of date.
     func download(_ item: Item) async {
