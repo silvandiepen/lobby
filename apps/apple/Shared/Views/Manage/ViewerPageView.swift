@@ -223,7 +223,7 @@ struct ViewerPageView: View {
                 .accessibilityIdentifier("viewer.find")
             ForEach(rows.prefix(30)) { row in
                 Picker(selection: Binding(get: { row.rule }, set: { rule in Task { await model.set(rule, for: row.id) } })) {
-                    Text("By Category").tag(ViewerPageModel.Rule.byCategory)
+                    Text("Use Default").tag(ViewerPageModel.Rule.byCategory)
                     Text("Allow").tag(ViewerPageModel.Rule.allowed)
                     Text("Block").tag(ViewerPageModel.Rule.blocked)
                 } label: {
@@ -240,7 +240,7 @@ struct ViewerPageView: View {
         } header: {
             Text("Single Titles")
         } footer: {
-            Text("The exceptions. A blocked title is never shown, whatever its category. A series counts for all its episodes.")
+            Text("Use Default follows the category and Kids-friendly label. Block hides the title. A series rule also applies to its episodes.")
         }
     }
 }
