@@ -76,53 +76,57 @@ struct RootView: View {
 struct CompactTabs: View {
     @Environment(AppModel.self) private var app
     @State private var query = ""
+    @State private var homePath: [Route] = []
+    @State private var musicPath: [Route] = []
+    @State private var downloadsPath: [Route] = []
+    @State private var searchPath: [Route] = []
 
     var body: some View {
         @Bindable var app = app
         TabView {
             Tab("Home", systemImage: AppSymbol.library) {
-                NavigationStack {
+                NavigationStack(path: $homePath) {
                     // The viewer's menu is at the top of Home.
                     LibraryHomeView()
                         .lobbyDestinations()
                 }
                 .nowPlayingBar()
                 .opensFromTiles()
-                .musicMiniPlayer()
+                .musicMiniPlayer(path: $homePath)
             }
             .accessibilityIdentifier("tab.library")
 
             if app.music.isAvailable {
                 Tab("Music", systemImage: AppSymbol.music) {
-                    NavigationStack {
+                    NavigationStack(path: $musicPath) {
                         MusicHomeView()
                             .lobbyDestinations()
                     }
                     .opensFromTiles()
-                    .musicMiniPlayer()
+                    .musicMiniPlayer(path: $musicPath)
                 }
                 .accessibilityIdentifier("tab.music")
             }
 
             Tab("Downloads", systemImage: AppSymbol.downloads) {
-                NavigationStack {
+                NavigationStack(path: $downloadsPath) {
                     DownloadsView()
                         .lobbyDestinations()
                 }
                 .nowPlayingBar()
-                .musicMiniPlayer()
+                .musicMiniPlayer(path: $downloadsPath)
             }
             .accessibilityIdentifier("tab.downloads")
 
             Tab("Search", systemImage: AppSymbol.search, role: .search) {
-                NavigationStack {
+                NavigationStack(path: $searchPath) {
                     SearchResultsView(query: $query)
                         .navigationTitle("Search")
                         .lobbyDestinations()
                 }
                 .nowPlayingBar()
                 .opensFromTiles()
-                .musicMiniPlayer()
+                .musicMiniPlayer(path: $searchPath)
                 // The model ends the search when a film starts: a search field that kept the
                 // keyboard would bring it back over the player.
                 .searchable(text: $query, isPresented: $app.isSearching, prompt: app.music.isAvailable ? "Films, series and music" : "Films and series")

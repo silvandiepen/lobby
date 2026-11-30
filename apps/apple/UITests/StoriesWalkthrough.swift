@@ -93,7 +93,7 @@ final class StoriesWalkthrough: LobbyUITestCase {
         if tapIfThere(element("music.book.\(plan.story)")) {
             try await save("grownup-story", plan)
             if tapIfThere(app.buttons["music.play"]) {
-                if tapIfThere(element("music.mini")) {
+                if tapIfThere(app.buttons["music.mini.controls"]) {
                     try await save("grownup-player", plan, wait: 3)
                     _ = tapIfThere(app.buttons["music.player.close"])
                 }

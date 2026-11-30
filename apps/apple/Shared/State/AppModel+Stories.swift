@@ -83,7 +83,7 @@ extension AppModel {
         }
     }
 
-    /// The full player: only the mini player's tap opens it, besides a television.
+    /// Opens the dedicated playback controls.
     func openPlayer() {
         guard music.player.isActive else { return }
         music.player.showsNowPlaying = true

@@ -136,6 +136,7 @@ struct MusicTrackRow: View {
     var number: Int? = nil
     var showsArtist = true
     var inAlbum = false
+    var displayTitle: String? = nil
 
     static let numberWidth: CGFloat = 28
     static let timeWidth: CGFloat = 56
@@ -173,7 +174,7 @@ struct MusicTrackRow: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(track.title)
+                        Text(displayTitle ?? track.title)
                             .font(.body)
                             .foregroundStyle(isCurrent ? Color.lobbyAccent(scheme) : .primary)
                             .lineLimit(1)
@@ -216,7 +217,7 @@ struct MusicTrackRow: View {
             }
             .menuStyle(.button)
             .buttonStyle(.lobbyIcon)
-            .accessibilityLabel("More for \(track.title)")
+            .accessibilityLabel("More for \(displayTitle ?? track.title)")
         }
         .padding(.horizontal, inAlbum ? AppTheme.Space.s : 0)
         .background {
@@ -418,8 +419,9 @@ private struct RoutePicker: View {
 }
 #endif
 
-/// What plays, at the foot of every page: tap for the full player.
+/// What plays, at the foot of every page. Tap its title to open the music it belongs to.
 struct MiniPlayer: View {
+    let open: (Route) -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
     @Environment(\.motion) private var motion
@@ -427,14 +429,24 @@ struct MiniPlayer: View {
     var body: some View {
         let player = app.music.player
         if let track = player.currentTrack {
+            let album = track.albumId.flatMap { app.music.album($0) }
+            let title = album?.displayTitle(for: track) ?? track.title
             HStack(spacing: AppTheme.Space.m) {
                 Button {
-                    app.openPlayer()
+                    if let book = player.book {
+                        open(.musicBook(book.id))
+                    } else if let album {
+                        open(.musicAlbum(album.id))
+                    } else if let artist = track.artistIds.first {
+                        open(.musicArtist(artist))
+                    } else {
+                        open(.music(.songs))
+                    }
                 } label: {
                     HStack(spacing: AppTheme.Space.m) {
                         MusicCover(coverID: player.currentCoverID, size: 42, radius: 8)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(track.title)
+                            Text(title)
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
                             // A story of one file is its own title: who reads it says more.
@@ -448,8 +460,8 @@ struct MiniPlayer: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.lobbyRow)
-                .accessibilityLabel("Now playing: \(track.title), \(track.artistCredit)")
-                .accessibilityHint("Opens the player")
+                .accessibilityLabel("Now playing: \(title), \(track.artistCredit)")
+                .accessibilityHint("Opens music details")
                 .accessibilityIdentifier("music.mini")
 
                 Button {
@@ -473,6 +485,17 @@ struct MiniPlayer: View {
                 }
                 .buttonStyle(.lobbyIcon)
                 .accessibilityLabel(player.book == nil ? "Next" : "Forward 30 seconds")
+
+                Button {
+                    app.openPlayer()
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.body)
+                        .frame(width: 40, height: 40)
+                }
+                .buttonStyle(.lobbyIcon)
+                .accessibilityLabel("Player Controls")
+                .accessibilityIdentifier("music.mini.controls")
             }
             .foregroundStyle(.primary)
             .padding(.leading, AppTheme.Space.s)
@@ -495,12 +518,13 @@ struct MiniPlayer: View {
 
 extension View {
     /// The mini player at the foot of the page while something plays.
-    func musicMiniPlayer() -> some View {
-        modifier(MiniPlayerInset())
+    func musicMiniPlayer(path: Binding<[Route]>? = nil) -> some View {
+        modifier(MiniPlayerInset(path: path))
     }
 }
 
 private struct MiniPlayerInset: ViewModifier {
+    let path: Binding<[Route]>?
     @Environment(AppModel.self) private var app
     @Environment(\.motion) private var motion
 
@@ -512,7 +536,13 @@ private struct MiniPlayerInset: ViewModifier {
                         // Lobby Server plays it on a speaker: the same bar, as its remote.
                         SpeakerMiniPlayer(speaker: speaker)
                     } else {
-                        MiniPlayer()
+                        MiniPlayer { route in
+                            if let path {
+                                if path.wrappedValue.last != route { path.wrappedValue.append(route) }
+                            } else if app.libraryPath.last != route {
+                                app.libraryPath.append(route)
+                            }
+                        }
                     }
                 }
                 .frame(maxWidth: AppTheme.listWidth)
@@ -523,7 +553,7 @@ private struct MiniPlayerInset: ViewModifier {
 }
 
 extension View {
-    /// The full player, over everything, when the mini player is tapped.
+    /// The full player, over everything, from the dedicated player controls.
     func musicPlayerSheet() -> some View {
         modifier(MusicPlayerSheet())
     }

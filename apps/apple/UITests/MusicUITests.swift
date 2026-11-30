@@ -34,8 +34,19 @@ final class MusicUITests: LobbyUITestCase {
         XCTAssertTrue(waitFor(element("music.mini"), "The mini player after coming back").exists)
         XCTAssertEqual(app.buttons["music.mini.play"].label, "Pause", "It should still be playing.")
 
+        // The bar brings the listener back to the album from elsewhere in the library.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            waitFor(app.staticTexts["sidebar.Albums"].firstMatch, "Albums in the sidebar").tap()
+        } else {
+            waitFor(app.tabBars.buttons["Home"], "The Home tab").tap()
+        }
+        waitFor(element("music.mini"), "The mini player on another page").tap()
+        let albumTitle = waitFor(element("music.albumPage.title"), "The playing album")
+        XCTAssertEqual(albumTitle.label, "Harbour Lights")
+        XCTAssertFalse(element("music.player.title").exists)
+
         // The full player, and the music paused from it.
-        element("music.mini").tap()
+        app.buttons["music.mini.controls"].tap()
         let title = waitFor(element("music.player.title"), "The full player")
         XCTAssertEqual(title.label, "Low Tide Signal")
         waitFor(app.buttons["music.player.play"], "Pause in the full player").tap()

@@ -51,7 +51,7 @@ final class InPlaceUITests: LobbyUITestCase {
         XCTAssertTrue(app.buttons["music.play"].wait(for: \.label, toEqual: "Resume", timeout: 5))
         XCTAssertFalse(element("music.player.title").exists)
 
-        element("music.mini").tap()
+        app.buttons["music.mini.controls"].tap()
         waitFor(element("music.player.title"), "The full player, from the mini player")
     }
 
@@ -115,7 +115,7 @@ final class InPlaceUITests: LobbyUITestCase {
         }
         waitFor(element("music.album.Harbour Lights"), "The album", timeout: 60).tap()
         waitFor(app.buttons["music.play"], "Play").tap()
-        waitFor(element("music.mini"), "The mini player").tap()
+        waitFor(app.buttons["music.mini.controls"], "Player controls").tap()
         for (name, orientation) in [("portrait", UIDeviceOrientation.portrait), ("landscape", .landscapeLeft)] {
             XCUIDevice.shared.orientation = orientation
             try await Task.sleep(for: .seconds(1))

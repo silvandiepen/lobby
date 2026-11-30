@@ -25,11 +25,12 @@ struct MusicAlbumView: View {
                     VStack(alignment: .leading, spacing: AppTheme.Space.l) {
                         hero(album: album, tracks: tracks, width: room, isWide: wideHeader)
                             .padding(.horizontal, margin)
-                            .padding(.vertical, AppTheme.Space.l)
+                            .padding(.top, AppTheme.Space.s)
+                            .padding(.bottom, AppTheme.Space.m)
                             .background(alignment: .trailing) {
                                 if wideHeader && !reduceTransparency && contrast == .standard,
                                    let coverID = album.coverId {
-                                    AlbumHeroArtwork(coverID: coverID)
+                                    MusicHeroArtwork(coverID: coverID)
                                 }
                             }
                         let layout = twoColumns
@@ -48,7 +49,7 @@ struct MusicAlbumView: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            .artworkBackground(album.coverId.map(Artwork.musicCover))
+            .artworkBackground(album.coverId.map(Artwork.musicCover), muted: true)
             .navigationTitle(sizeClass == .compact ? "" : album.title)
             .accessibilityIdentifier("music.albumPage")
         } else {
@@ -59,9 +60,9 @@ struct MusicAlbumView: View {
 
     private func hero(album: MusicAlbum, tracks: [MusicTrack], width: CGFloat, isWide: Bool) -> some View {
         let layout = isWide
-            ? AnyLayout(HStackLayout(alignment: .bottom, spacing: AppTheme.Space.l))
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: AppTheme.Space.l))
             : AnyLayout(VStackLayout(alignment: .center, spacing: AppTheme.Space.m))
-        let coverSize = isWide ? min(235, width * 0.28) : min(210, width * 0.72)
+        let coverSize = isWide ? min(200, width * 0.25) : min(210, width * 0.72)
         return layout {
             MusicCover(coverID: album.coverId, size: coverSize, radius: AppTheme.Radius.card, symbol: AppSymbol.albums)
                 .shadow(color: .black.opacity(scheme == .dark ? 0.38 : 0.16), radius: 18, y: 8)
@@ -179,7 +180,7 @@ struct MusicAlbumView: View {
                 MusicTrackRow(
                     track: track, number: track.track ?? index + 1,
                     showsArtist: !track.artistCredit.isEmpty && track.artistCredit.localizedCaseInsensitiveCompare(album.artistCredit) != .orderedSame,
-                    inAlbum: true
+                    inAlbum: true, displayTitle: album.displayTitle(for: track)
                 ) {
                     app.music.play(album: album, startAt: index)
                 }
@@ -192,7 +193,7 @@ struct MusicAlbumView: View {
     }
 }
 
-private struct AlbumHeroArtwork: View {
+struct MusicHeroArtwork: View {
     let coverID: String
     @Environment(\.colorScheme) private var scheme
 
@@ -210,7 +211,8 @@ private struct AlbumHeroArtwork: View {
                     LinearGradient(stops: [.init(color: .white, location: 0.24), .init(color: .clear, location: 1)],
                         startPoint: .top, endPoint: .bottom)
                 }
-                .opacity(scheme == .dark ? 0.48 : 0.25)
+                .saturation(0.65)
+                .opacity(scheme == .dark ? 0.42 : 0.22)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .allowsHitTesting(false)

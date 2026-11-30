@@ -6,13 +6,13 @@ import SwiftUI
 
 extension View {
     /// The page's background, from the colours of `artwork`; the app's own while there is none.
-    func artworkBackground(_ artwork: Artwork?, kids: Bool = false) -> some View {
-        artworkBackground([artwork].compactMap { $0 }, kids: kids)
+    func artworkBackground(_ artwork: Artwork?, kids: Bool = false, muted: Bool = false) -> some View {
+        artworkBackground([artwork].compactMap { $0 }, kids: kids, muted: muted)
     }
 
     /// The same from a few pictures together.
-    func artworkBackground(_ artworks: [Artwork], kids: Bool = false) -> some View {
-        modifier(ArtworkBackground(artworks: artworks, isKids: kids))
+    func artworkBackground(_ artworks: [Artwork], kids: Bool = false, muted: Bool = false) -> some View {
+        modifier(ArtworkBackground(artworks: artworks, isKids: kids, muted: muted))
     }
 }
 
@@ -76,6 +76,7 @@ final class PageTint {
 private struct ArtworkBackground: ViewModifier {
     let artworks: [Artwork]
     let isKids: Bool
+    let muted: Bool
 
     @Environment(AppModel.self) private var app
     @Environment(PageTint.self) private var tint: PageTint?
@@ -92,12 +93,18 @@ private struct ArtworkBackground: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        let colors = palette.flatMap { ArtworkColors($0, style: style) }
         content
             .background {
-                ArtworkBackdrop(isKids: isKids)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: palette)
+                ZStack {
+                    if muted { Color.lobbyBackground(scheme).ignoresSafeArea() }
+                    ArtworkBackdrop(isKids: isKids)
+                        .environment(\.artworkColors, colors)
+                        .opacity(muted ? 0.28 : 1)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: palette)
+                }
             }
-            .environment(\.artworkColors, palette.flatMap { ArtworkColors($0, style: style) })
+            .environment(\.artworkColors, muted ? nil : colors)
             .task(id: artworks.map(\.id)) {
                 let found = await app.palette(of: artworks)
                 guard !Task.isCancelled else { return }
@@ -105,10 +112,10 @@ private struct ArtworkBackground: ViewModifier {
             }
             .onAppear {
                 isInSight = true
-                tint?.show(palette, of: page)
+                tint?.show(muted ? nil : palette, of: page)
             }
             .onChange(of: palette) {
-                if isInSight { tint?.show(palette, of: page) }
+                if isInSight { tint?.show(muted ? nil : palette, of: page) }
             }
             .onDisappear {
                 isInSight = false

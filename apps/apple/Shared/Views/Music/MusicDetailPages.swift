@@ -48,64 +48,6 @@ private struct CollectionHeader<Actions: View>: View {
     }
 }
 
-/// An artist: their albums, and the songs where they are a guest.
-struct MusicArtistView: View {
-    let artistID: String
-    @Environment(AppModel.self) private var app
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
-    var body: some View {
-        let music = app.music
-        if let artist = music.artist(artistID) {
-            let albums = music.catalogue.albums(ofArtist: artist.id)
-            let songs = music.catalogue.sortedSongs.filter { $0.artistIds.contains(artist.id) }
-            ScrollView {
-                VStack(alignment: .leading, spacing: AppTheme.Space.l) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(artist.name)
-                            .font(.largeTitle.weight(.bold))
-                        Spacer()
-                        MusicFavouriteButton(id: artist.id, kind: .artist)
-                    }
-                    .padding(.horizontal, TileMetrics.margin(sizeClass))
-                    PlayButtons(play: { music.play(songs) }, shuffle: { music.play(songs, shuffled: true) })
-                        .padding(.horizontal, TileMetrics.margin(sizeClass))
-                    Text("Albums")
-                        .font(.title3.weight(.semibold))
-                        .padding(.horizontal, TileMetrics.margin(sizeClass))
-                    CoverGrid { width in
-                        ForEach(albums) { album in
-                            NavigationLink(value: Route.musicAlbum(album.id)) {
-                                MusicTile(
-                                    title: album.title,
-                                    subtitle: album.artistIds.contains(artist.id) ? album.year.map(String.init) : "Appears on",
-                                    coverID: album.coverId, width: width, symbol: AppSymbol.albums)
-                            }
-                            .buttonStyle(.lobbyTile(opens: Route.musicAlbum(album.id)))
-                        }
-                    }
-                    Text("Songs")
-                        .font(.title3.weight(.semibold))
-                        .padding(.horizontal, TileMetrics.margin(sizeClass))
-                    VStack(spacing: 0) {
-                        ForEach(Array(songs.enumerated()), id: \.element.id) { index, track in
-                            MusicTrackRow(track: track, showsArtist: false) { music.play(songs, startAt: index) }
-                        }
-                    }
-                    .padding(.horizontal, TileMetrics.margin(sizeClass))
-                    .frame(maxWidth: AppTheme.listWidth, alignment: .leading)
-                }
-                .padding(.vertical, AppTheme.Space.l)
-            }
-            .artworkBackground(albums.compactMap(\.coverId).prefix(3).map(Artwork.musicCover))
-            .navigationTitle(sizeClass == .compact ? "" : artist.name)
-        } else {
-            ContentUnavailableView("No longer in the library", systemImage: AppSymbol.artists,
-                description: Text("This artist was removed from Lobby Server."))
-        }
-    }
-}
-
 /// A book: where the viewer is, Resume, the film of the same name, its chapters, how fast it is
 /// read, and the download.
 struct MusicBookView: View {
