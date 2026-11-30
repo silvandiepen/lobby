@@ -9,6 +9,7 @@ struct MusicArtistView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @State private var isNearTop = true
 
     var body: some View {
         let catalogue = app.music.catalogue
@@ -23,16 +24,15 @@ struct MusicArtistView: View {
                 let width = min(proxy.size.width, 1280)
                 let margin = TileMetrics.margin(sizeClass)
                 let wide = width >= 610 && !typeSize.isAccessibilitySize
+                let backdrop = wide && !reduceTransparency && contrast == .standard ? cover : nil
                 ScrollView {
                     VStack(alignment: .leading, spacing: AppTheme.Space.l) {
                         header(artist, cover: cover, albumCount: releases.count, songs: songs, wide: wide)
                             .padding(.horizontal, margin)
-                            .padding(.top, AppTheme.Space.s)
+                            .padding(.top, AppTheme.Space.s + (backdrop == nil ? 0 : proxy.safeAreaInsets.top))
                             .padding(.bottom, AppTheme.Space.m)
                             .background {
-                                if wide && !reduceTransparency && contrast == .standard, let cover {
-                                    MusicHeroArtwork(coverID: cover)
-                                }
+                                if let backdrop { MusicHeroArtwork(coverID: backdrop) }
                             }
                         if !releases.isEmpty { shelf("Albums", albums: releases, width: width) }
                         if !appearances.isEmpty { shelf("Appears On", albums: appearances, width: width) }
@@ -59,6 +59,7 @@ struct MusicArtistView: View {
                     .frame(width: width, alignment: .leading)
                     .frame(maxWidth: .infinity)
                 }
+                .musicArtworkUnderToolbar(backdrop != nil, isNearTop: $isNearTop)
             }
             .artworkBackground(cover.map(Artwork.musicCover), muted: true)
             .navigationTitle(sizeClass == .compact ? "" : artist.name)

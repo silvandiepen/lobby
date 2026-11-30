@@ -11,6 +11,7 @@ struct MusicAlbumView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 52
+    @State private var isNearTop = true
 
     var body: some View {
         if let album = app.music.album(albumID) {
@@ -21,17 +22,15 @@ struct MusicAlbumView: View {
                 let room = max(0, width - 2 * margin)
                 let wideHeader = room >= 560 && !typeSize.isAccessibilitySize
                 let twoColumns = room >= 750 && !typeSize.isAccessibilitySize
+                let backdrop = wideHeader && !reduceTransparency && contrast == .standard ? album.coverId : nil
                 ScrollView {
                     VStack(alignment: .leading, spacing: AppTheme.Space.l) {
                         hero(album: album, tracks: tracks, width: room, isWide: wideHeader)
                             .padding(.horizontal, margin)
-                            .padding(.top, AppTheme.Space.s)
-                            .padding(.bottom, AppTheme.Space.m)
-                            .background(alignment: .trailing) {
-                                if wideHeader && !reduceTransparency && contrast == .standard,
-                                   let coverID = album.coverId {
-                                    MusicHeroArtwork(coverID: coverID)
-                                }
+                            .padding(.top, AppTheme.Space.l + (backdrop == nil ? 0 : proxy.safeAreaInsets.top))
+                            .padding(.bottom, AppTheme.Space.l)
+                            .background {
+                                if let backdrop { MusicHeroArtwork(coverID: backdrop) }
                             }
                         let layout = twoColumns
                             ? AnyLayout(HStackLayout(alignment: .top, spacing: AppTheme.Space.l))
@@ -48,6 +47,7 @@ struct MusicAlbumView: View {
                     .frame(width: width, alignment: .leading)
                     .frame(maxWidth: .infinity)
                 }
+                .musicArtworkUnderToolbar(backdrop != nil, isNearTop: $isNearTop)
             }
             .artworkBackground(album.coverId.map(Artwork.musicCover), muted: true)
             .navigationTitle(sizeClass == .compact ? "" : album.title)
@@ -60,9 +60,9 @@ struct MusicAlbumView: View {
 
     private func hero(album: MusicAlbum, tracks: [MusicTrack], width: CGFloat, isWide: Bool) -> some View {
         let layout = isWide
-            ? AnyLayout(HStackLayout(alignment: .center, spacing: AppTheme.Space.l))
+            ? AnyLayout(HStackLayout(alignment: .bottom, spacing: AppTheme.Space.l))
             : AnyLayout(VStackLayout(alignment: .center, spacing: AppTheme.Space.m))
-        let coverSize = isWide ? min(200, width * 0.25) : min(210, width * 0.72)
+        let coverSize = isWide ? min(235, width * 0.28) : min(210, width * 0.72)
         return layout {
             MusicCover(coverID: album.coverId, size: coverSize, radius: AppTheme.Radius.card, symbol: AppSymbol.albums)
                 .shadow(color: .black.opacity(scheme == .dark ? 0.38 : 0.16), radius: 18, y: 8)
@@ -190,6 +190,23 @@ struct MusicAlbumView: View {
             }
         }
         .accessibilityIdentifier("music.albumPage.tracks")
+    }
+}
+
+extension View {
+    /// Extends just the artwork behind the system toolbar. The header keeps its inset.
+    func musicArtworkUnderToolbar(_ hasArtwork: Bool, isNearTop: Binding<Bool>) -> some View {
+        self
+            .ignoresSafeArea(edges: hasArtwork ? .top : [])
+            .clearTop(hasArtwork && isNearTop.wrappedValue)
+            .onScrollGeometryChange(for: Bool.self) {
+                $0.contentOffset.y + $0.contentInsets.top < 120
+            } action: { _, atTop in
+                isNearTop.wrappedValue = atTop
+            }
+            #if os(macOS)
+            .toolbarBackgroundVisibility(hasArtwork ? .hidden : .automatic, for: .windowToolbar)
+            #endif
     }
 }
 

@@ -114,7 +114,8 @@ A track is its file: its id survives a move (fingerprint), a new tag, and both a
 
 Copies for mobile data and for formats Apple does not play are AAC at 256 or 128 kbit/s, one at a time at low priority, in a cache with its own limit. The index of the file gets its room in advance instead of `faststart`, which would write each file twice on the Pi's slow disk. Covers stay where they are; only scaled versions are kept. Scan results are written a hundred files at a time for the same reason. ffmpeg is only let loose on audio formats and local files, so a text file named `.mp3` cannot point at other files.
 
-On the album page, Lobby uses a crop of the cover as a backdrop on wider screens. The track list
+On the album page, Lobby uses a crop of the cover as a backdrop on wider screens. The artwork
+extends behind the window toolbar while the cover, title and controls keep their normal inset. The track list
 and album information sit side by side when the window has room, and stack on smaller screens.
 The information panel uses the catalogue's genre, duration, disc count and file format metadata.
 Artist pages group the artist's own albums and guest appearances separately. Their header
