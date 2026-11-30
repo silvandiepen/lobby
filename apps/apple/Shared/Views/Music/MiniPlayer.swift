@@ -123,7 +123,7 @@ struct MiniPlayer: View {
         HStack(spacing: AppTheme.Space.xs) {
             Image(systemName: player.outputVolume == 0 ? "speaker.slash" : "speaker.wave.2")
                 .accessibilityHidden(true)
-            Slider(value: Binding(get: { player.outputVolume }, set: player.setOutputVolume), in: 0...1)
+            Slider(value: Binding(get: { player.outputVolume }, set: { player.setOutputVolume($0) }), in: 0...1)
                 .tint(.primary)
                 .accessibilityLabel("Playback volume")
         }
