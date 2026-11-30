@@ -112,7 +112,7 @@ struct BrowseView<Choices: View>: View {
             // Banners run under the toolbar. The pinned controls start just below it.
             .visualEffect { view, geometry in
                 let y = geometry.frame(in: .scrollView(axis: .vertical)).minY
-                view.offset(y: max(0, pinInset - y))
+                return view.offset(y: max(0, pinInset - y))
             }
     }
 
