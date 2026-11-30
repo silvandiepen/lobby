@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-import LobbyDirect
 import LobbyKit
 import SwiftUI
 
@@ -36,7 +35,6 @@ struct TVConnectView: View {
         }
         .scrollClipDisabled()
         .task { await model.watchNetwork() }
-        .task { await model.resumeOutside() }
         .onDisappear { model.cancel() }
         // Menu goes a step back; on the first screen it leaves the app, as it does everywhere.
         .onExitCommand(perform: model.step == .discover ? nil : { model.back() })
@@ -51,9 +49,7 @@ struct TVConnectView: View {
         case .code(let request, let server): code(request, server)
         // A TV is never a server's first manager: see `serverStep`.
         case .setupSecret(let server): serverStep(server)
-        case .outside: TVOutsideStep(model: model)
-        case .outsideDigits(let waiting): digits(waiting)
-        case .outsideFinishing: finishing
+        case .outside, .outsideDigits, .outsideFinishing: discover
         }
     }
 
@@ -72,7 +68,9 @@ struct TVConnectView: View {
 
     private var discover: some View {
         VStack(spacing: AppTheme.Space.xl * 1.5) {
-            heading("Choose your Lobby Server", "At home it is found by itself. Away from home, enter its address.")
+            heading(
+                "Choose your Lobby Server",
+                "Connect to the server that hosts your household’s media. Choose a server on this network or enter its address.")
             if !model.discovered.isEmpty {
                 VStack(spacing: AppTheme.Space.l) {
                     ForEach(model.discovered) { server in
@@ -101,14 +99,8 @@ struct TVConnectView: View {
                     }
                 }
             }
-            HStack(spacing: TVMetrics.gap) {
-                Button("Enter Address", systemImage: AppSymbol.enterAddress) { model.enterAddress() }
-                    .accessibilityIdentifier("connect.enterAddress")
-                if model.offersOutside {
-                    Button("Pair From Outside", systemImage: AppSymbol.outside) { model.chooseOutside() }
-                        .accessibilityIdentifier("connect.outside")
-                }
-            }
+            Button("Enter Server Address", systemImage: AppSymbol.enterAddress) { model.enterAddress() }
+                .accessibilityIdentifier("connect.enterAddress")
         }
     }
 
@@ -162,49 +154,11 @@ struct TVConnectView: View {
         }
     }
 
-    private func digits(_ waiting: DirectPairing.Waiting) -> some View {
-        VStack(spacing: AppTheme.Space.xl) {
-            heading(
-                "Compare these digits",
-                "The manager's screen, under Access From Outside, must show the same six. If it does not, the manager refuses.")
-            Text(PairingCodeText.grouped(waiting.comparison))
-                .font(.system(size: 200, weight: .semibold, design: .monospaced))
-                .minimumScaleFactor(0.4)
-                .lineLimit(1)
-                .padding(.vertical, AppTheme.Space.xl)
-                .padding(.horizontal, AppTheme.Space.xl * 2)
-                .lobbyPanel(cornerRadius: 32)
-                .accessibilityLabel("Digits to compare")
-                .accessibilityValue(waiting.comparison.map(String.init).joined(separator: " "))
-                .accessibilityIdentifier("connect.comparison")
-            Text(model.waitsForServerOwner
-                ? "Waiting for the server owner to approve."
-                : "Waiting for the manager, until \(waiting.expiresAt, format: .dateTime.hour().minute()).")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Button("Cancel") { model.back() }
-        }
-    }
-
-    private var finishing: some View {
-        VStack(spacing: AppTheme.Space.xl) {
-            heading("Approved", "Lobby connects to the server for the first time.")
-            Button {
-                Task { await model.finishOutside() }
-            } label: {
-                TVWorkingLabel(title: model.isWorking ? "Connecting…" : "Connect", symbol: "arrow.forward", isWorking: model.isWorking)
-            }
-            .disabled(model.isWorking)
-            Button("Start Over") { Task { await model.forgetOutside() } }
-                .disabled(model.isWorking)
-        }
-    }
-
     private func code(_ request: PairingRequest, _ server: ServerInfo) -> some View {
         VStack(spacing: AppTheme.Space.xl) {
             heading(
-                "Ask a manager to approve this code",
-                "In Lobby on an iPhone, iPad or Mac that manages \(server.name): Devices and Viewers. It does not have to be in this house.")
+                "Enter this code on your iPhone or iPad",
+                "In Lobby on a device that manages \(server.name), open Devices and Viewers. Under Type a Code Instead, enter the six digits below and choose Approve.")
             Text(PairingCodeText.grouped(request.code))
                 .font(.system(size: 200, weight: .semibold, design: .monospaced))
                 .minimumScaleFactor(0.4)
