@@ -96,6 +96,8 @@ extension MusicTile {
 
 /// Square tiles in rows: two across on a phone, as many as fit in a wide window.
 struct CoverGrid<Content: View>: View {
+    /// The containing page's width when it already measures its own viewport.
+    var pageWidth: CGFloat? = nil
     @ViewBuilder var content: (CGFloat) -> Content
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var available: CGFloat = 0
@@ -103,16 +105,17 @@ struct CoverGrid<Content: View>: View {
 
     var body: some View {
         let gap = sizeClass == .regular ? AppTheme.Space.l : AppTheme.Space.m
-        let count = sizeClass == .regular ? max(2, Int((available + gap) / (min(regular, 240) + gap))) : 2
-        let width = max(80, ((available + gap) / CGFloat(count) - gap).rounded(.down))
+        let room = pageWidth.map { max(0, $0 - 2 * TileMetrics.margin(sizeClass)) } ?? available
+        let count = sizeClass == .regular ? max(2, Int((room + gap) / (min(regular, 240) + gap))) : 2
+        let width = max(80, ((room + gap) / CGFloat(count) - gap).rounded(.down))
         LazyVGrid(
             columns: Array(repeating: GridItem(.fixed(width), spacing: gap, alignment: .top), count: count),
             alignment: .leading, spacing: AppTheme.Space.l
         ) {
-            if available > 0 { content(width) }
+            if room > 0 { content(width) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if pageWidth == nil { available = $0 } }
         .padding(.horizontal, TileMetrics.margin(sizeClass))
         .padding(.vertical, AppTheme.Space.m)
     }
