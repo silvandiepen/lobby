@@ -114,6 +114,10 @@ A track is its file: its id survives a move (fingerprint), a new tag, and both a
 
 Copies for mobile data and for formats Apple does not play are AAC at 256 or 128 kbit/s, one at a time at low priority, in a cache with its own limit. The index of the file gets its room in advance instead of `faststart`, which would write each file twice on the Pi's slow disk. Covers stay where they are; only scaled versions are kept. Scan results are written a hundred files at a time for the same reason. ffmpeg is only let loose on audio formats and local files, so a text file named `.mp3` cannot point at other files.
 
+On the album page, Lobby uses a crop of the cover as a backdrop on wider screens. The track list
+and album information sit side by side when the window has room, and stack on smaller screens.
+The information panel uses the catalogue's genre, duration, disc count and file format metadata.
+
 No service is asked anything in this version. Downloads a manager puts on a device stay films only: `device_wanted.item_id` refers to the films' `item` table, so audio needs a second list (a table with artist, album, book and playlist entries, and reports with a quality per file) rather than a fitted-in kind.
 
 ## D-026 Converted files replace their originals, which are kept until a person says otherwise

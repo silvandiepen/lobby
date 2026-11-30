@@ -135,6 +135,11 @@ struct MusicTrackRow: View {
     /// The number on the sleeve, in an album; nil shows the cover.
     var number: Int? = nil
     var showsArtist = true
+    var inAlbum = false
+
+    static let numberWidth: CGFloat = 28
+    static let timeWidth: CGFloat = 56
+    static let menuWidth: CGFloat = 32
     var action: () -> Void
 
     @Environment(AppModel.self) private var app
@@ -162,7 +167,7 @@ struct MusicTrackRow: View {
                                 }
                             }
                             .font(.subheadline.monospacedDigit())
-                            .frame(width: 28)
+                            .frame(width: Self.numberWidth)
                         } else {
                             MusicCover(coverID: music.wholeCatalogue.coverID(of: track), size: 44, radius: 6)
                         }
@@ -186,10 +191,11 @@ struct MusicTrackRow: View {
                             .foregroundStyle(Color.lobbyAccent(scheme))
                             .accessibilityLabel("Favourite")
                     }
-                    if let ms = track.durationMs {
-                        Text(MusicTime.short(ms))
+                    if inAlbum || track.durationMs != nil {
+                        Text(track.durationMs.map(MusicTime.short) ?? "–")
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(.lobbySecondary)
+                            .frame(width: inAlbum ? Self.timeWidth : nil, alignment: .trailing)
                     }
                 }
                 .padding(.vertical, AppTheme.Space.xs)
@@ -205,12 +211,19 @@ struct MusicTrackRow: View {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.lobbySecondary)
-                    .frame(width: 32, height: 32)
+                    .frame(width: Self.menuWidth, height: Self.menuWidth)
                     .contentShape(Rectangle())
             }
             .menuStyle(.button)
             .buttonStyle(.lobbyIcon)
             .accessibilityLabel("More for \(track.title)")
+        }
+        .padding(.horizontal, inAlbum ? AppTheme.Space.s : 0)
+        .background {
+            if inAlbum && isCurrent {
+                RoundedRectangle(cornerRadius: AppTheme.Radius.control)
+                    .fill(Color.lobbySelection(scheme))
+            }
         }
         .contextMenu { MusicTrackMenu(tracks: [track]) }
     }
