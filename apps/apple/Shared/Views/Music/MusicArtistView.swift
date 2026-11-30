@@ -61,7 +61,6 @@ struct MusicArtistView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
             .musicArtworkUnderToolbar(backdrop, height: heroHeight, isNearTop: $isNearTop)
-            .artworkBackground(cover.map(Artwork.musicCover), muted: true)
             .navigationTitle(sizeClass == .compact ? "" : artist.name)
             .accessibilityIdentifier("music.artistPage")
         } else {

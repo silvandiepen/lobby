@@ -49,7 +49,6 @@ struct MusicAlbumView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
             .musicArtworkUnderToolbar(backdrop, height: heroHeight, isNearTop: $isNearTop)
-            .artworkBackground(album.coverId.map(Artwork.musicCover), muted: true)
             .navigationTitle(sizeClass == .compact ? "" : album.title)
             .accessibilityIdentifier("music.albumPage")
         } else {
@@ -196,30 +195,35 @@ struct MusicAlbumView: View {
 extension View {
     /// The artwork fills the top inset separately from the scroll view's layout.
     func musicArtworkUnderToolbar(_ cover: String?, height: CGFloat, isNearTop: Binding<Bool>) -> some View {
-        self
-            .mask {
-                VStack(spacing: 0) {
-                    if cover != nil && !isNearTop.wrappedValue {
-                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                            .frame(height: AppTheme.Space.l)
-                    }
-                    Rectangle()
-                }
-            }
+        modifier(MusicDetailSurface(cover: cover, height: height, isNearTop: isNearTop))
+    }
+}
+
+private struct MusicDetailSurface: ViewModifier {
+    let cover: String?
+    let height: CGFloat
+    @Binding var isNearTop: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
             .background {
-                if let cover {
-                    GeometryReader { proxy in
-                        MusicHeroArtwork(coverID: cover)
-                            .frame(height: height + proxy.safeAreaInsets.top)
-                            .ignoresSafeArea(edges: .top)
+                GeometryReader { proxy in
+                    ZStack(alignment: .top) {
+                        Color.lobbyBackground(scheme)
+                        if let cover {
+                            MusicHeroArtwork(coverID: cover)
+                                .frame(height: height + proxy.safeAreaInsets.top)
+                        }
                     }
+                    .ignoresSafeArea(edges: .top)
                 }
             }
-            .clearTop(cover != nil)
+            .clearTop(cover != nil && isNearTop)
             .onScrollGeometryChange(for: Bool.self) {
                 $0.contentOffset.y + $0.contentInsets.top < 6
             } action: { _, atTop in
-                isNearTop.wrappedValue = atTop
+                isNearTop = atTop
             }
             #if os(macOS)
             .toolbarBackgroundVisibility(cover == nil ? .automatic : .hidden, for: .windowToolbar)
