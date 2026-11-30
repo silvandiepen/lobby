@@ -383,3 +383,11 @@ What the player does at the end of a film or episode goes by the preferences of 
 - **AVPlayer's automatic choice of sound track by device language.**
 - **Converted AVI films** (see that part): nobody has watched a converted copy on a screen; quality is an SSIM number. Interlaced sources (AVI does not say whether a file is interlaced; all 60 probed report unknown), files with an odd picture size, a conversion beside a Plex transcode, and conversions slower than playback on the real Pi were not met. 5 of 533 files were converted.
 - **Two viewers at once on the Pi.** The queue and its limit are tested. The only measurement of two copies competing for the system disk is the first run of F4 (311 s instead of 120 s); two films starting together were not tried.
+
+### Video startup and Kids controls
+
+While a film or episode starts, the player keeps its artwork and palette on screen until
+playback begins. When Lobby Server reports preparation progress, the screen shows it. Kids
+video on iPhone, iPad and Mac has its own large playback controls and a read-only position
+bar. It uses short, explicit jump buttons and the same playback and viewing rules as the
+rest of Lobby.

@@ -14,6 +14,7 @@ struct PlayerPresenter: UIViewControllerRepresentable {
     /// that owns this, so that a change reaches `updateUIViewController`.
     let isFinished: Bool
     let usesOwnTransport: Bool
+    let showsLoading: Bool
     /// Whether an end screen is up (`model.ending`): it then takes the taps.
     let showsEnding: Bool
 
@@ -30,18 +31,22 @@ struct PlayerPresenter: UIViewControllerRepresentable {
 
     func updateUIViewController(_ host: UIViewController, context: Context) {
         context.coordinator.update(
-            model: model, isFinished: isFinished, usesOwnTransport: usesOwnTransport, showsEnding: showsEnding, host: host)
+            model: model, isFinished: isFinished, usesOwnTransport: usesOwnTransport,
+            showsLoading: showsLoading, showsEnding: showsEnding, host: host)
     }
 
     @MainActor
     final class Coordinator: NSObject, @MainActor AVPlayerViewControllerDelegate, UIGestureRecognizerDelegate {
         private var presented: (model: PlayerModel, controller: AVPlayerViewController)?
         private var ownTransport: UIView?
+        private var loadingScreen: UIView?
         private var endScreen: UIView?
         private var extras: UIView?
         private var hideExtras: Task<Void, Never>?
 
-        func update(model: PlayerModel?, isFinished: Bool, usesOwnTransport: Bool, showsEnding: Bool, host: UIViewController) {
+        func update(
+            model: PlayerModel?, isFinished: Bool, usesOwnTransport: Bool, showsLoading: Bool, showsEnding: Bool, host: UIViewController
+        ) {
             if let presented, presented.model !== model || isFinished {
                 // The film played to its end, or the model went away (signed out, device removed).
                 close()
@@ -49,8 +54,9 @@ struct PlayerPresenter: UIViewControllerRepresentable {
             if let presented {
                 // While the server still writes the copy, the system's transport would show a
                 // live broadcast. The app's own takes its place, and gives it back afterwards.
-                presented.controller.showsPlaybackControls = !usesOwnTransport && !showsEnding
-                ownTransport?.isHidden = !usesOwnTransport
+                presented.controller.showsPlaybackControls = !usesOwnTransport && !showsLoading && !showsEnding
+                ownTransport?.isHidden = !usesOwnTransport || showsLoading || showsEnding
+                loadingScreen?.isHidden = !showsLoading
                 endScreen?.isHidden = !showsEnding
             }
             guard let model, !isFinished, presented == nil, host.view.window != nil else { return }
@@ -67,7 +73,7 @@ struct PlayerPresenter: UIViewControllerRepresentable {
             controller.player = model.player
             controller.delegate = self
             controller.modalPresentationStyle = .fullScreen
-            controller.showsPlaybackControls = !usesOwnTransport
+            controller.showsPlaybackControls = !usesOwnTransport && !showsLoading
             if model.isForKids {
                 // Nothing that takes the film out of the kids screens.
                 controller.allowsPictureInPicturePlayback = false
@@ -99,17 +105,21 @@ struct PlayerPresenter: UIViewControllerRepresentable {
             }
             subtitles.isUserInteractionEnabled = false
 
-            // The transport for a film that is still being prepared: over everything.
-            let transport = embed(PreparingTransport(model: model) { [weak self] in self?.close() }, in: controller, fills: true) { view, parent in
-                [
-                    view.topAnchor.constraint(equalTo: parent.topAnchor),
-                    view.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
-                    view.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
-                    view.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
-                ]
+            let transportContent = Group {
+                if model.isForKids {
+                    KidsVideoTransport(model: model) { [weak self] in self?.close() }
+                } else {
+                    PreparingTransport(model: model) { [weak self] in self?.close() }
+                }
             }
-            transport.isHidden = !usesOwnTransport
+            let transport = embed(transportContent, in: controller, fills: true, constraints: fill)
+            transport.isHidden = !usesOwnTransport || showsLoading || showsEnding
             ownTransport = transport
+
+            let loading = embed(PlayerLoadingScreen(model: model) { [weak self] in self?.close() },
+                                in: controller, fills: true, constraints: fill)
+            loading.isHidden = !showsLoading
+            loadingScreen = loading
 
             // The message while a file is being prepared or cannot play, and Play Next.
             embed(PlayerStatusView(model: model) { [weak self] in self?.close() }, in: controller) { view, parent in
@@ -150,7 +160,7 @@ struct PlayerPresenter: UIViewControllerRepresentable {
             }
             ending.isHidden = !showsEnding
             endScreen = ending
-            embed(PlayNextButton(model: model), in: controller) { view, parent in
+            embed(Group { if !model.isForKids { PlayNextButton(model: model) } }, in: controller) { view, parent in
                 [
                     view.trailingAnchor.constraint(equalTo: parent.safeAreaLayoutGuide.trailingAnchor, constant: -24),
                     // Clear of the system's transport bar.
@@ -159,7 +169,7 @@ struct PlayerPresenter: UIViewControllerRepresentable {
             }
 
             // Skip Intro, where Play Next is later on: the two never show at the same time.
-            embed(SkipIntroButton(model: model), in: controller) { view, parent in
+            embed(Group { if !model.isForKids { SkipIntroButton(model: model) } }, in: controller) { view, parent in
                 [
                     view.trailingAnchor.constraint(equalTo: parent.safeAreaLayoutGuide.trailingAnchor, constant: -24),
                     view.bottomAnchor.constraint(equalTo: parent.safeAreaLayoutGuide.bottomAnchor, constant: -96),
@@ -190,6 +200,15 @@ struct PlayerPresenter: UIViewControllerRepresentable {
             // A search field that still has the keyboard would bring it back over the player.
             host.view.window?.endEditing(true)
             host.present(controller, animated: true)
+        }
+
+        private func fill(_ view: UIView, _ parent: UIView) -> [NSLayoutConstraint] {
+            [
+                view.topAnchor.constraint(equalTo: parent.topAnchor),
+                view.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
+                view.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+            ]
         }
 
         @discardableResult
@@ -273,6 +292,7 @@ struct PlayerPresenter: UIViewControllerRepresentable {
         private func forget() {
             presented = nil
             ownTransport = nil
+            loadingScreen = nil
             endScreen = nil
             extras = nil
             hideExtras?.cancel()

@@ -33,6 +33,19 @@ final class PlayerModel: Identifiable {
 
     private(set) var request: PlayRequest
     private(set) var stage: Stage = .loading
+    private var hasPresentedPlayback = false
+    private(set) var playbackPositionMs = 0
+
+    var showsStartupArtwork: Bool {
+        switch stage {
+        case .loading, .preparing: true
+        case .playing: !hasPresentedPlayback
+        case .ended, .failed: false
+        }
+    }
+
+    var playbackDurationMs: Int? { recorder?.durationMs ?? request.durationMs }
+    var playbackApp: AppModel? { app }
     /// The episode after this one, when it can be played.
     private(set) var upNext: PlayRequest?
     /// True in the credits and at the end, when there is a next episode.
@@ -215,6 +228,8 @@ final class PlayerModel: Identifiable {
         introAutoSkip = IntroAutoSkip()
         subtitlesChosen = false
         stage = .loading
+        hasPresentedPlayback = false
+        playbackPositionMs = request.startPositionMs
         offersPlayNext = false
         endUpNext()
         cameAtCredits = false
@@ -409,11 +424,14 @@ final class PlayerModel: Identifiable {
             Task { @MainActor in self?.itemChanged(status: status, failure: failure, durationSeconds: seconds) }
         }
 
-        pauseObservation = player.observe(\.timeControlStatus) { [weak self] player, _ in
-            let paused = player.timeControlStatus == .paused
-            let waiting = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+        pauseObservation = player.observe(\.timeControlStatus) { [weak self, weak item] player, _ in
+            let timeStatus = player.timeControlStatus
+            let paused = timeStatus == .paused
+            let waiting = timeStatus == .waitingToPlayAtSpecifiedRate
+            let itemID = item.map { ObjectIdentifier($0) }
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, let itemID, self.player.currentItem.map({ ObjectIdentifier($0) }) == itemID else { return }
+                if timeStatus == .playing { self.hasPresentedPlayback = true }
                 // Paused or started with the system's own controls: the viewer is there.
                 if !waiting, paused == self.isPlaying { self.touchedBySystemControls() }
                 self.isWaiting = waiting
@@ -481,7 +499,10 @@ final class PlayerModel: Identifiable {
     }
 
     private func tick() {
-        if let positionMs, hasStarted { preparing?.positionMs = positionMs + fileOffsetMs }
+        if let positionMs, hasStarted {
+            playbackPositionMs = positionMs
+            preparing?.positionMs = positionMs + fileOffsetMs
+        }
         if preparing != nil, let item = player.currentItem { preparing?.bufferedMs = Self.bufferedMs(of: item.loadedTimeRanges) }
         checkPicture()
         guard hasStarted, stage == .playing, let positionMs, let recorder else { return }
@@ -1004,11 +1025,20 @@ final class PlayerModel: Identifiable {
         seek(toMs: preparing.seekTarget(fraction: fraction))
     }
 
-    /// Ten seconds back or forward on the app's own bar.
+    /// Short jumps in the custom player, including within the playable part of a growing copy.
     func skip(bySeconds seconds: Int) {
-        guard let preparing else { return }
-        touched()
-        seek(toMs: preparing.skipTarget(bySeconds: seconds))
+        guard hasStarted, stage == .playing else { return }
+        if let preparing {
+            touched()
+            seek(toMs: preparing.skipTarget(bySeconds: seconds))
+        } else if let positionMs, let duration = playbackDurationMs, duration > 0 {
+            touched()
+            let target = min(max(0, duration - 1), max(0, positionMs + seconds * 1_000))
+            playbackPositionMs = target
+            player.seek(
+                to: CMTime(value: CMTimeValue(target + fileOffsetMs), timescale: 1_000),
+                toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
+        }
     }
 
     private func seek(toMs target: Int) {
