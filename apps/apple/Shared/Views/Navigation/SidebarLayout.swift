@@ -93,24 +93,14 @@ struct SidebarLayout: View {
                 }
             }
         } detail: {
-            NavigationStack(path: $app.libraryPath) {
-                Group {
-                    if !query.trimmingCharacters(in: .whitespaces).isEmpty || app.isSearching {
-                        SearchResultsView(query: $app.searchText)
-                            .navigationTitle("Search")
-                    } else {
-                        // Another place in the sidebar is another page.
-                        root.modifier(SectionChange(section: app.sidebarSelection ?? .library))
-                    }
-                }
-                #if os(macOS)
-                .returns(isInFront: app.libraryPath.isEmpty)
-                #endif
-                .lobbyDestinations()
+            #if os(macOS)
+            GeometryReader { pane in
+                detail(query: query)
+                    .frame(width: pane.size.width, height: pane.size.height, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .nowPlayingBar()
-            .opensFromTiles()
+            #else
+            detail(query: query)
+            #endif
         }
         .musicMiniPlayer()
         .environment(tint)
@@ -156,6 +146,28 @@ struct SidebarLayout: View {
         } message: {
             Text(arranging?.problem ?? "")
         }
+    }
+
+    private func detail(query: String) -> some View {
+        @Bindable var appBindable = app
+    NavigationStack(path: $appBindable.libraryPath) {
+        Group {
+            if !query.trimmingCharacters(in: .whitespaces).isEmpty || app.isSearching {
+                SearchResultsView(query: $appBindable.searchText)
+                    .navigationTitle("Search")
+            } else {
+                // Another place in the sidebar is another page.
+                root.modifier(SectionChange(section: app.sidebarSelection ?? .library))
+            }
+        }
+        #if os(macOS)
+        .returns(isInFront: app.libraryPath.isEmpty)
+        #endif
+        .lobbyDestinations()
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .nowPlayingBar()
+    .opensFromTiles()
     }
 
     /// The id under which the main library's own categories fold.
