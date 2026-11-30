@@ -77,25 +77,14 @@ struct SidebarLayout: View {
                 Section {
                     row(.downloads, "Downloads", AppSymbol.downloads)
                 }
-                if app.isManager {
-                    Section {
-                        row(.manage, "Devices and Viewers", AppSymbol.devices)
-                        if app.isOwnerManager {
-                            row(.categories, "Categories", AppSymbol.categories)
-                        }
-                    } header: {
-                        Text("Household")
-                            .foregroundStyle(.lobbySecondary)
-                    }
-                }
+
             }
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
             .background(sidebarColor.ignoresSafeArea().animation(motion.moves ? .easeInOut(duration: 0.6) : nil, value: tint.palette))
             .navigationTitle("Lobby")
             #if os(macOS)
-            // Wide enough for "Devices and Viewers" and the category names; it can be dragged
-            // wider, and the window keeps where it was left.
+            // Enough room for category names. The window keeps the chosen width.
             .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 400)
             #endif
             .toolbar {
@@ -117,12 +106,12 @@ struct SidebarLayout: View {
                 #if os(macOS)
                 .returns(isInFront: app.libraryPath.isEmpty)
                 #endif
-                .musicMiniPlayer()
-                .lobbyDestinations(pagesShowTheMiniPlayer: true)
+                .lobbyDestinations()
             }
             .nowPlayingBar()
             .opensFromTiles()
         }
+        .musicMiniPlayer()
         .environment(tint)
         .lobbySearch(text: $app.searchText, isSearching: $app.isSearching, prompt: app.music.isAvailable ? "Films, series and music" : "Films and series")
         .onChange(of: app.searchText) {

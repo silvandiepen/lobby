@@ -120,7 +120,10 @@ and album information sit side by side when the window has room, and stack on sm
 The information panel uses the catalogue's genre, duration, disc count and file format metadata.
 Artist pages group the artist's own albums and guest appearances separately. Their header
 artwork uses a subdued palette. A track title can omit a prefix matching its album metadata.
-The mini player opens the current album, story or artist page. Player Controls opens the full player.
+The mini player opens the current album, story or artist page. Its seek control shows elapsed and
+total time for a song or full audiobook. A wide window shows playback, shuffle, repeat, volume,
+output and queue controls. Settings holds Devices, Viewers and the category editor. Album tiles
+include the release year when the catalogue has it.
 
 No service is asked anything in this version. Downloads a manager puts on a device stay films only: `device_wanted.item_id` refers to the films' `item` table, so audio needs a second list (a table with artist, album, book and playlist entries, and reports with a quality per file) rather than a fitted-in kind.
 

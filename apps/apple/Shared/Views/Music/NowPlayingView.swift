@@ -10,9 +10,13 @@ struct NowPlayingView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var scheme
     @Environment(\.motion) private var motion
-    @State private var showsQueue = false
+    @State private var showsQueue: Bool
     /// While the scrubber is held: where it would go.
     @State private var scrubbing: Double?
+
+    init(showsQueue: Bool = false) {
+        _showsQueue = State(initialValue: showsQueue)
+    }
 
     var body: some View {
         let player = app.music.player

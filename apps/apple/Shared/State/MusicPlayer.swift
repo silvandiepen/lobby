@@ -47,6 +47,8 @@ final class MusicPlayer {
     var problem: String?
     /// The full player is open.
     var showsNowPlaying = false
+    var showsNowPlayingQueue = false
+    private(set) var outputVolume: Double = 1
 
     @ObservationIgnored private unowned let music: MusicModel
     @ObservationIgnored private let player = AVQueuePlayer()
@@ -131,6 +133,21 @@ final class MusicPlayer {
     var bookPositionMs: Int? {
         guard let book, let track = currentTrack else { return nil }
         return book.bookMs(trackID: track.id, trackMs: Int(elapsed * 1000))
+    }
+
+    /// The mini player's time spans the full story, or just the current song.
+    var timelineElapsed: Double { bookPositionMs.map { Double($0) / 1000 } ?? elapsed }
+    var timelineDuration: Double { book.map { Double($0.durationMs) / 1000 } ?? duration }
+
+    func seekTimeline(to seconds: Double) {
+        guard let book else { return seek(to: seconds) }
+        guard let location = book.place(atBookMs: Int(seconds * 1000)) else { return }
+        seek(trackID: book.parts[location.part].trackId, seconds: Double(location.trackMs) / 1000, playing: isPlaying)
+    }
+
+    func setOutputVolume(_ value: Double) {
+        outputVolume = min(1, max(0, value))
+        restoreVolume()
     }
 
     var currentChapterIndex: Int? { bookPositionMs.flatMap { book?.chapterIndex(atBookMs: $0) } }
@@ -272,12 +289,12 @@ final class MusicPlayer {
     }
 
     /// A place in another file of the queue (a book's chapter).
-    private func seek(trackID: String, seconds: Double) {
+    private func seek(trackID: String, seconds: Double, playing: Bool = true) {
         if currentTrack?.id == trackID { return seek(to: seconds) }
         guard let entry = queue.entries.first(where: { $0.trackID == trackID }) else { return }
         finishListen(reachedEnd: false)
         queue.jump(to: entry.id)
-        startCurrent(at: seconds, playing: true)
+        startCurrent(at: seconds, playing: playing)
     }
 
     func setShuffled(_ on: Bool) {
@@ -337,7 +354,7 @@ final class MusicPlayer {
 
     /// The sound as the track has it, after a fade that was taken back or has ended.
     func restoreVolume() {
-        player.volume = currentTrack.map { volume(for: $0) } ?? 1
+        player.volume = currentTrack.map { volume(for: $0) } ?? Float(outputVolume)
     }
 
     /// Ends it all: the mini player goes.
@@ -490,11 +507,11 @@ final class MusicPlayer {
     }
 
     private func volume(for track: MusicTrack) -> Float {
-        guard music.matchesVolume else { return 1 }
+        guard music.matchesVolume else { return Float(outputVolume) }
         // A whole album in its order: its own loud and quiet parts stay.
         let inAlbumOrder = !queue.isShuffled && track.albumId != nil
             && queue.upNext.first.flatMap { music.track($0.trackID)?.albumId } == track.albumId
-        return VolumeMatching.volume(for: track.replayGain, preferAlbum: inAlbumOrder)
+        return VolumeMatching.volume(for: track.replayGain, preferAlbum: inAlbumOrder) * Float(outputVolume)
     }
 
     private func tick(_ seconds: Double) {

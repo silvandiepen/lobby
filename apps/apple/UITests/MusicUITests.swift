@@ -25,6 +25,19 @@ final class MusicUITests: LobbyUITestCase {
         let toggle = waitFor(app.buttons["music.mini.play"], "Play and pause in the mini player")
         XCTAssertTrue(toggle.wait(for: \.label, toEqual: "Pause", timeout: 15), "The song should be playing.")
 
+        toggle.tap()
+        XCTAssertTrue(toggle.wait(for: \.label, toEqual: "Play", timeout: 5))
+        let timeline = waitFor(app.sliders["music.mini.position"], "The mini-player timeline")
+        let beforeSeek = timeline.value as? String
+        XCTAssertTrue(beforeSeek?.hasSuffix(" of 0:28") == true)
+        let start = timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+        let destination = timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.38, dy: 0.5))
+        start.press(forDuration: 0.2, thenDragTo: destination)
+        let position = (timeline.value as? String ?? "").split(separator: " ").first
+        let seconds = position?.split(separator: ":").last.flatMap { Int($0) }
+        XCTAssertTrue(seconds.map { (7...15).contains($0) } ?? false, "The drag should seek into the song.")
+        toggle.tap()
+
         // Home: the sound goes on, so the system keeps the app running instead of suspending it.
         XCUIDevice.shared.press(.home)
         try await Task.sleep(for: .seconds(4))

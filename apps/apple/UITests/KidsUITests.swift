@@ -286,14 +286,8 @@ final class KidsUITests: LobbyUITestCase {
     }
 
     private func openManage() {
-        let row = app.descendants(matching: .any)["sidebar.Devices and Viewers"].firstMatch
-        if row.exists {
-            // Not the symbol of the row, which takes no taps of its own.
-            row.coordinate(withNormalizedOffset: CGVector(dx: 2, dy: 0.5)).tap()
-        } else {
-            app.buttons["profile.menu"].firstMatch.tap()
-            waitFor(app.buttons["Settings…"], "Settings in the viewer menu").tap()
-            scrolledTo(app.buttons["settings.viewers"], "Viewers").tap()
-        }
+        app.buttons["profile.menu"].firstMatch.tap()
+        waitFor(app.buttons["Settings…"], "Settings in the viewer menu").tap()
+        scrolledTo(app.buttons["settings.viewers"], "Viewers").tap()
     }
 }

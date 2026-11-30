@@ -61,10 +61,7 @@ import Testing
         #expect(pages.contains(.playback))
     }
 
-    @Test func theMacHasCategoriesInItsSidebar() {
-        var mac = serverAdmin
-        mac.sidebarHasCategories = true
-        #expect(!SettingsMap.pages(for: mac).contains(.categories))
+    @Test func theServerAdminCanManageCategoriesInSettings() {
         #expect(SettingsMap.pages(for: serverAdmin).contains(.categories))
     }
 

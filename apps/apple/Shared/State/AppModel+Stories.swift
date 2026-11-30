@@ -84,8 +84,9 @@ extension AppModel {
     }
 
     /// Opens the dedicated playback controls.
-    func openPlayer() {
+    func openPlayer(showingQueue: Bool = false) {
         guard music.player.isActive else { return }
+        music.player.showsNowPlayingQueue = showingQueue
         music.player.showsNowPlaying = true
     }
 
