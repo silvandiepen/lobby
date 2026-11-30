@@ -35,6 +35,13 @@ struct KidsTitleView: View {
                     .padding(.leading, KidsTheme.margin)
                     .padding(.top, AppTheme.Space.s)
             }
+            .overlay(alignment: .topTrailing) {
+                if let item, item.kind != .show {
+                    KidsVideoDownloadButton(item: item)
+                        .padding(.trailing, KidsTheme.margin)
+                        .padding(.top, AppTheme.Space.s)
+                }
+            }
         }
         .artworkBackground(item?.artwork.pageColours, kids: true)
         .kidsWithoutBars()
@@ -77,11 +84,9 @@ struct KidsTitleView: View {
                     title(item)
                     HStack(spacing: AppTheme.Space.l) {
                         if let request = action?.request, let action {
-                            let isResume = if case .play(_, .resume, _) = action { true } else { false }
                             let ids = [item.id] + (item.parentId.map { [$0] } ?? [])
                             if app.kidsControl.allowsVideo(of: ids) {
-                                KidsPlayButton(title: isResume ? "Resume" : "Play") { start(request) }
-                                    .accessibilityIdentifier("kids.play")
+                                videoPlayButtons(request, restarting: action.fromBeginning)
                             } else {
                                 // Ask per title: a grown-up says yes, and it plays by itself.
                                 let asked = app.kidsControl.request.map { $0.itemId == item.id && $0.state == .waiting } ?? false
@@ -166,6 +171,49 @@ struct KidsTitleView: View {
             .accessibilityIdentifier("kids.title")
     }
 
+    private func videoPlayButtons(_ request: PlayRequest, restarting: PlayRequest?) -> some View {
+        VStack(alignment: isWide ? .leading : .center, spacing: AppTheme.Space.s) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppTheme.Space.s) {
+                    videoPlayActions(request, restarting: restarting)
+                }
+                VStack(spacing: AppTheme.Space.s) {
+                    videoPlayActions(request, restarting: restarting)
+                }
+            }
+            if restarting != nil {
+                let elapsed = MusicTime.clock(Double(request.startPositionMs) / 1_000)
+                VStack(alignment: .leading, spacing: AppTheme.Space.xs) {
+                    if let duration = request.durationMs, duration > 0 {
+                        ProgressBar(
+                            fraction: min(1, Double(request.startPositionMs) / Double(duration)),
+                            track: Color.white.opacity(0.2), fill: KidsTheme.progress, height: 7)
+                            .frame(maxWidth: 200)
+                    }
+                    Text("\(elapsed) watched")
+                        .font(.headline.monospacedDigit())
+                        .kidsWords()
+                }
+                .accessibilityIdentifier("kids.video.resumeProgress")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func videoPlayActions(_ request: PlayRequest, restarting: PlayRequest?) -> some View {
+        KidsPlayButton(title: restarting == nil ? "Play" : "Resume", horizontalPadding: 24) { start(request) }
+            .accessibilityIdentifier("kids.play")
+        if let restarting {
+            Button {
+                start(restarting)
+            } label: {
+                KidsLinkLabel(title: "Start from Beginning", symbol: AppSymbol.startOver)
+            }
+            .buttonStyle(.lobbyPill)
+            .accessibilityIdentifier("kids.video.startFromBeginning")
+        }
+    }
+
     private func start(_ request: PlayRequest) {
         speaker.stop()
         app.play(request)
@@ -231,41 +279,44 @@ private struct KidsEpisode: View {
     let start: (PlayRequest) -> Void
 
     var body: some View {
-        Button {
-            if let request = episode.action.request { start(request) }
-        } label: {
-            ArtworkView(artwork: episode.item.artwork.still ?? show.artwork.backdrop, width: width) {
-                TintField(title: episode.title)
-            }
-            .frame(width: width, height: width / AppTheme.wideAspect)
-            .overlay {
-                LinearGradient(
-                    stops: [.init(color: .clear, location: 0.45), .init(color: KidsTheme.scrim, location: 1)],
-                    startPoint: .top, endPoint: .bottom)
-            }
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: AppTheme.Space.s) {
-                    HStack(spacing: AppTheme.Space.m) {
-                        KidsPlayCircle(size: 48)
-                        Text(episode.title)
-                            .font(.title3.weight(.bold))
-                            .foregroundStyle(KidsTheme.words)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.6)
-                            .multilineTextAlignment(.leading)
-                    }
-                    if case .inProgress(let fraction?) = episode.watch {
-                        ProgressBar(fraction: fraction, track: KidsTheme.track, fill: KidsTheme.progress, height: 8)
-                    }
+        VStack(alignment: .leading, spacing: AppTheme.Space.s) {
+            Button {
+                if let request = episode.action.request { start(request) }
+            } label: {
+                ArtworkView(artwork: episode.item.artwork.still ?? show.artwork.backdrop, width: width) {
+                    TintField(title: episode.title)
                 }
-                .padding(KidsTheme.margin)
+                .frame(width: width, height: width / AppTheme.wideAspect)
+                .overlay {
+                    LinearGradient(
+                        stops: [.init(color: .clear, location: 0.45), .init(color: KidsTheme.scrim, location: 1)],
+                        startPoint: .top, endPoint: .bottom)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: AppTheme.Space.s) {
+                        HStack(spacing: AppTheme.Space.m) {
+                            KidsPlayCircle(size: 48)
+                            Text(episode.title)
+                                .font(.title3.weight(.bold))
+                                .foregroundStyle(KidsTheme.words)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.6)
+                                .multilineTextAlignment(.leading)
+                        }
+                        if case .inProgress(let fraction?) = episode.watch {
+                            ProgressBar(fraction: fraction, track: KidsTheme.track, fill: KidsTheme.progress, height: 8)
+                        }
+                    }
+                    .padding(KidsTheme.margin)
+                }
+                .kidsFrame(radius: KidsTheme.cardRadius)
             }
-            .kidsFrame(radius: KidsTheme.cardRadius)
+            .buttonStyle(.kidsPlayer)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([episode.title, episode.watch.label].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityAddTraits([.isButton, .startsMediaSession])
+            .accessibilityIdentifier("kids.episode.\(episode.item.episodeNumber.map(String.init) ?? episode.title)")
+            KidsVideoDownloadButton(item: episode.item)
         }
-        .buttonStyle(.kidsPlayer)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([episode.title, episode.watch.label].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityAddTraits([.isButton, .startsMediaSession])
-        .accessibilityIdentifier("kids.episode.\(episode.item.episodeNumber.map(String.init) ?? episode.title)")
     }
 }
