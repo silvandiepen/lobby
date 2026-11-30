@@ -10,7 +10,6 @@ struct MusicArtistView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var viewportWidth: CGFloat = 0
-    @State private var isNearTop = true
     @State private var heroHeight: CGFloat = 190
 
     var body: some View {
@@ -60,8 +59,7 @@ struct MusicArtistView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
-            .musicArtworkUnderToolbar(backdrop, height: heroHeight, isNearTop: $isNearTop)
-            .navigationTitle(sizeClass == .compact ? "" : artist.name)
+            .musicDetailSurface(title: artist.name, cover: cover, backdrop: backdrop, height: heroHeight)
             .accessibilityIdentifier("music.artistPage")
         } else {
             ContentUnavailableView("No longer in the library", systemImage: AppSymbol.artists,

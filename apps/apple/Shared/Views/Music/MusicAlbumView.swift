@@ -12,7 +12,6 @@ struct MusicAlbumView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 52
     @State private var viewportWidth: CGFloat = 0
-    @State private var isNearTop = true
     @State private var heroHeight: CGFloat = 240
 
     var body: some View {
@@ -48,8 +47,7 @@ struct MusicAlbumView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
-            .musicArtworkUnderToolbar(backdrop, height: heroHeight, isNearTop: $isNearTop)
-            .navigationTitle(sizeClass == .compact ? "" : album.title)
+            .musicDetailSurface(title: album.title, cover: album.coverId, backdrop: backdrop, height: heroHeight)
             .accessibilityIdentifier("music.albumPage")
         } else {
             ContentUnavailableView("No longer in the library", systemImage: AppSymbol.albums,
@@ -194,23 +192,31 @@ struct MusicAlbumView: View {
 
 extension View {
     /// The artwork fills the top inset separately from the scroll view's layout.
-    func musicArtworkUnderToolbar(_ cover: String?, height: CGFloat, isNearTop: Binding<Bool>) -> some View {
-        modifier(MusicDetailSurface(cover: cover, height: height, isNearTop: isNearTop))
+    func musicDetailSurface(title: String, cover: String?, backdrop: String?, height: CGFloat) -> some View {
+        modifier(MusicDetailSurface(title: title, cover: cover, backdrop: backdrop, height: height))
     }
 }
 
 private struct MusicDetailSurface: ViewModifier {
+    let title: String
     let cover: String?
+    let backdrop: String?
     let height: CGFloat
-    @Binding var isNearTop: Bool
     @Environment(\.colorScheme) private var scheme
+    @State private var scrollPosition = ScrollPosition.top
+
+    private enum ScrollPosition {
+        case top
+        case hero
+        case tracks
+    }
 
     func body(content: Content) -> some View {
         content
             .clipped()
             .mask {
                 VStack(spacing: 0) {
-                    if !isNearTop {
+                    if scrollPosition != .top {
                         LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
                             .frame(height: AppTheme.Space.l)
                     }
@@ -221,22 +227,25 @@ private struct MusicDetailSurface: ViewModifier {
                 GeometryReader { proxy in
                     ZStack(alignment: .top) {
                         Color.lobbyBackground(scheme)
-                        if let cover {
-                            MusicHeroArtwork(coverID: cover)
+                        if let backdrop {
+                            MusicHeroArtwork(coverID: backdrop)
                                 .frame(height: height + proxy.safeAreaInsets.top)
                         }
                     }
                     .ignoresSafeArea(edges: .top)
                 }
             }
-            .clearTop(cover != nil)
-            .onScrollGeometryChange(for: Bool.self) {
-                $0.contentOffset.y + $0.contentInsets.top < 6
-            } action: { _, atTop in
-                isNearTop = atTop
+            .clearTop(backdrop != nil)
+            .onScrollGeometryChange(for: ScrollPosition.self) {
+                let distance = $0.contentOffset.y + $0.contentInsets.top
+                if distance < 6 { return .top }
+                return distance >= max(36, height - 48) ? .tracks : .hero
+            } action: { _, position in
+                scrollPosition = position
             }
+            .modifier(PictureTitleToolbar(title: title, artwork: cover.map(Artwork.musicCover), showsTitle: scrollPosition == .tracks))
             #if os(macOS)
-            .toolbarBackgroundVisibility(cover == nil ? .automatic : .hidden, for: .windowToolbar)
+            .toolbarBackgroundVisibility(backdrop == nil ? .automatic : .hidden, for: .windowToolbar)
             #endif
     }
 }
