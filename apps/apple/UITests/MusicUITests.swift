@@ -5,6 +5,30 @@ import XCTest
 /// album plays, keeps playing with the app in the background, and is in the mini player when
 /// the app comes back, from where the full player opens.
 final class MusicUITests: LobbyUITestCase {
+    func testArtistDetailStaysBesideTheSidebarOnIPad() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Requires the iPad sidebar.") }
+        let servers = try TestServers.load()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch()
+        try await pair(with: servers)
+        waitFor(app.buttons["profile.Alex"], "The viewer picker").tap()
+        let sidebar = app.staticTexts["sidebar.Artists"].firstMatch
+        waitFor(sidebar, "Artists in the sidebar", timeout: 45).tap()
+        waitFor(element("music.artist.The Paper Lanterns"), "The sample artist").tap()
+
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            XCUIDevice.shared.orientation = orientation
+            let side = waitFor(sidebar, "The sidebar beside the artist")
+            let title = waitFor(app.staticTexts["music.artistPage.title"], "The artist title")
+            let album = waitFor(element("music.artistPage.album.Harbour Lights"), "The artist's album")
+            let window = app.windows.firstMatch.frame
+            for item in [title, album] {
+                XCTAssertGreaterThanOrEqual(item.frame.minX, side.frame.maxX, "The sidebar overlaps the artist page.")
+                XCTAssertLessThanOrEqual(item.frame.maxX, window.maxX, "The artist page overflows the window.")
+            }
+        }
+    }
+
     func testAnAlbumPlaysOnInTheBackgroundAndWaitsInTheMiniPlayer() async throws {
         let servers = try TestServers.load()
         launch()
