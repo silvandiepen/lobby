@@ -271,6 +271,12 @@ struct TVKidsNowPlaying: View {
                     .accessibilityValue(player.sleepTimer == nil ? "Off" : "On")
                     .accessibilityIdentifier("kids.player.sleep")
                 }
+                if let book = player.book {
+                    Button("Start from Beginning", systemImage: AppSymbol.startOver) {
+                        app.listen(to: book, fromBeginning: true)
+                    }
+                    .accessibilityIdentifier("kids.player.playFromBeginning")
+                }
                 if case .at(let moment)? = player.sleepTimer {
                     Label {
                         Text(timerInterval: Date()...max(Date(), moment), countsDown: true)

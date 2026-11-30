@@ -857,5 +857,6 @@ The apps build the shelf from the visible catalogue, including offline copies wh
 
 The iPad story page shows transport controls, the whole-book position and the sleep timer
 while that story is playing or paused. The listening bar still follows playback elsewhere.
-The timeline is read-only, with explicit skip buttons for short jumps. The story page and its
+The timeline is read-only on the story page and in system media controls, with explicit skip
+buttons for short jumps. The story page and its
 full player call the same Start from Beginning action so a child can restart the whole book.
