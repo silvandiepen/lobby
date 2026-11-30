@@ -24,6 +24,7 @@ struct KidsVideoDownloadButton: View {
                     badge(status)
                 }
             }
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("kids.download.\(item.title)")
         }
     }
