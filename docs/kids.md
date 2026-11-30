@@ -350,13 +350,13 @@ household's audiobooks are **Stories** in the apps (D-067).
   (headphones) after Home, on iPhone, iPad and Mac, and a **Stories** place in the TV's sidebar. In
   **Only listening** that page is all the kids screens are: "Time to listen", with the child's
   picture at the top. On Apple TV, use the child's own page or Stories.
-- **Kids Home on iPhone, iPad and Mac** has New, Stories and Albums. New can mix newly added
-  films, series, stories and albums the child may access. **See all** opens the full listing for a
-  row, including New whenever more entries are available. Apple TV keeps its existing Home and
-  Stories layout.
+- **Kids Home on iPhone, iPad and Mac** puts **Watch** first when the child can watch video.
+  **New to Watch**, **Video Categories**, seasonal films and favourites are part of Watch.
+  **Listen** has **Keep Listening**, **Stories** and **Music Albums**. All rows use only the
+  titles the child may access and carry an icon. **See all** opens the corresponding list.
 - **The listening page** starts with Keep listening, which resumes stories already begun. On
-  iPhone, iPad and Mac, New follows when there is newly added audio. Then come Stories, with
-  covers and listening progress, and Music, whose albums play at once. Apple TV keeps the
+  iPhone, iPad and Mac, **New to Listen** follows when there is newly added audio. Then come
+  Stories, with covers and listening progress, and **Music Albums**, which play at once. Apple TV keeps the
   Stories page without the New audio row. "There is nothing to listen to yet." appears when
   there is nothing available.
 - **A story's page:** the cover large, the title, who reads it and how long it is, how much is

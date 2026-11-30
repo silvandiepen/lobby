@@ -240,7 +240,7 @@ import Testing
     @Test func theKidsNewListingKeepsTitlesBeyondTheHomeRow() {
         let films = (0..<20).map { film("f\($0)", daysAgo: Double($0), width: nil) }
         let library = KidsLibrary(catalogue: Catalogue(items: films), progress: [:], context: context())
-        let listing = KidsOverview.new(titles: library.new, books: [], albums: [], now: now, limit: nil)
+        let listing = KidsOverview.newVideos(in: library)
         #expect(listing.map(\.id) == films.map { "title:\($0.id)" })
     }
 
@@ -265,11 +265,12 @@ import Testing
         #expect(kids.category("folder:scary") == nil)
         #expect(Set(kids.banner.map(\.id)) == ["a", "b"])
         #expect(kids.categoryBanners["folder:one"]?.map(\.id) == ["b"])
-        // Offline only what is here, and one category is no choice.
+        // Offline only what is here. The one permitted category remains available on Home.
         let here = KidsLibrary(
             catalogue: allowed.limited(to: ["a"]), groups: groups, limits: limits, progress: [:],
             context: context(local: ["a"], outOfReach: true))
-        #expect(here.categories.isEmpty && here.banner.map(\.id) == ["a"])
+        #expect(here.categories.map(\.categoryID) == ["two"])
+        #expect(here.banner.map(\.id) == ["a"])
         // A title allowed by itself brings its category.
         let single = KidsSettings(allowedGroupIds: ["kids"], allowedItemIds: ["c", "d"])
         let more = KidsLibrary(

@@ -30,15 +30,25 @@ enum KidsOverview {
     /// A row shows this many; "See all" shows the rest.
     static let rowLength = 12
 
-    /// What is new, the newest first: the films and series the library calls new, and the albums and
-    /// stories added in the last `days` days.
-    static func new(
-        titles: [Item], books: [MusicBook], albums: [MusicAlbum], now: Date = .now, days: Int = newDays, limit: Int? = rowLength
+    /// Prefer titles outside the hero, but still give a small video library its new row.
+    static func newVideos(in library: KidsLibrary) -> [KidsEntry] {
+        let videos: [Item]
+        if !library.new.isEmpty {
+            videos = library.new
+        } else if !library.home.isEmpty {
+            videos = library.home
+        } else {
+            videos = (library.movies + library.series).sorted { ($0.addedAt, $1.id) > ($1.addedAt, $0.id) }
+        }
+        return videos.map { KidsEntry(kind: .title($0), addedAt: $0.addedAt) }
+    }
+
+    /// Albums and stories added in the last `days` days, newest first.
+    static func newAudio(
+        books: [MusicBook], albums: [MusicAlbum], now: Date = .now, days: Int = newDays, limit: Int? = rowLength
     ) -> [KidsEntry] {
         let since = now.addingTimeInterval(-Double(days) * 86_400)
-        let entries =
-            titles.map { KidsEntry(kind: .title($0), addedAt: $0.addedAt) }
-            + books.filter { $0.addedAt >= since }.map { KidsEntry(kind: .story($0), addedAt: $0.addedAt) }
+        let entries = books.filter { $0.addedAt >= since }.map { KidsEntry(kind: .story($0), addedAt: $0.addedAt) }
             + albums.filter { $0.addedAt >= since }.map { KidsEntry(kind: .album($0), addedAt: $0.addedAt) }
         let sorted = entries.sorted { ($0.addedAt, $1.id) > ($1.addedAt, $0.id) }
         return limit.map { Array(sorted.prefix($0)) } ?? sorted

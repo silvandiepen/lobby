@@ -16,7 +16,7 @@ struct KidsSectionView: View {
 
     var body: some View {
         let library = app.kidsLibrary
-        let slides = section == .home ? library.banner : []
+        let slides = section == .home && app.kidsControl.screen.showsFilms ? library.banner : []
         // The room there is, whatever is in it: pictures sized from what they make the page
         // themselves would chase their own width.
         GeometryReader { proxy in
@@ -44,20 +44,11 @@ struct KidsSectionView: View {
                         .leads(lead, nil, at: KidsLead.banner)
                         .padding(.bottom, isWide ? -KidsTheme.gap : 0)
                 }
-                if !cards.isEmpty { continuing(cards, room: room) }
                 if section == .home {
-                    let begun = app.kidsContinueListening
-                    if !begun.isEmpty { KidsKeepListeningRow(books: begun, room: room, isWide: isWide) }
-                    overview(library)
-                }
-                KidsCategories(categories: categories(library), isWide: isWide)
-                if section == .home, hasRows(library) {
-                    if !library.favourites.isEmpty {
-                        KidsRow(title: "Favourites", items: library.favourites, width: isWide ? 210 : 172)
-                            .leads(lead, library.favourites.first.flatMap { $0.artwork.poster ?? $0.artwork.backdrop }, at: 4)
-                    }
+                    homeSections(library, cards: cards, room: room)
                 } else {
-                    // A few titles need no filters.
+                    if !cards.isEmpty { continuing(cards, room: room) }
+                    KidsCategories(categories: categories(library), isWide: isWide)
                     if items.count >= 6 {
                         FilteredTitles(list: "kids:\(section.rawValue)", items: items) { titles in
                             KidsGrid(items: titles, room: room, isWide: isWide, lead: lead, onlyOnDevice: section == .onHere)
@@ -65,8 +56,8 @@ struct KidsSectionView: View {
                     } else {
                         KidsGrid(items: items, room: room, isWide: isWide, lead: lead, onlyOnDevice: section == .onHere)
                     }
+                    if cards.isEmpty, items.isEmpty { nothing }
                 }
-                if cards.isEmpty, items.isEmpty, slides.isEmpty { nothing }
             }
             .padding(.bottom, KidsTheme.gap)
             .overlay(alignment: .top) { avatar.padding(.top, inset) }
@@ -78,39 +69,66 @@ struct KidsSectionView: View {
         .refreshable { await app.refresh() }
     }
 
-    /// New, Stories and Albums, as the grown-ups' Home has its shelves: what the child may see,
-    /// from the film library and the music the server filtered for them. Stories and Albums
-    /// always have "See all"; New has it when there is more than the row shows.
     @ViewBuilder
-    private func overview(_ library: KidsLibrary) -> some View {
+    private func homeSections(_ library: KidsLibrary, cards: [ContinueCard], room: CGFloat) -> some View {
+        let videos = app.kidsEntries(of: .newVideos)
+        let stories = app.kidsEntries(of: .stories)
+        let albums = app.kidsEntries(of: .albums)
+        let begun = app.kidsContinueListening
+        let canWatch = app.kidsControl.screen.showsFilms
+        let hasVideo = canWatch && (!videos.isEmpty || !cards.isEmpty || !library.favourites.isEmpty)
+        let hasAudio = !stories.isEmpty || !albums.isEmpty || !begun.isEmpty
         let width: CGFloat = isWide ? 210 : 172
-        TimelineView(.everyMinute) { context in
-            if app.activeSeasonalCollection(at: context.date) == .christmas {
-                let films = app.kidsEntries(of: .christmas)
-                if !films.isEmpty {
-                    KidsTileRow(
-                        title: KidsListing.christmas.title, entries: Array(films.prefix(KidsOverview.rowLength)),
-                        width: width, listing: .christmas)
+
+        if hasVideo {
+            VStack(alignment: .leading, spacing: KidsTheme.gap + 10) {
+                KidsRowTitle(title: "Watch", symbol: "play.tv.fill", isGroup: true)
+                    .padding(.horizontal, KidsTheme.margin)
+                if !cards.isEmpty {
+                    KidsRowTitle(title: "Keep Watching", symbol: "clock.arrow.circlepath")
+                        .padding(.horizontal, KidsTheme.margin)
+                    continuing(cards, room: room)
+                }
+                shelf(.newVideos, entries: videos, width: width)
+                let available = categories(library)
+                if !available.isEmpty {
+                    VStack(alignment: .leading, spacing: AppTheme.Space.m) {
+                        KidsRowTitle(title: "Video Categories", symbol: "square.grid.2x2.fill")
+                            .padding(.horizontal, KidsTheme.margin)
+                        KidsCategories(categories: available, isWide: isWide)
+                    }
+                }
+                TimelineView(.everyMinute) { context in
+                    if app.activeSeasonalCollection(at: context.date) == .christmas {
+                        shelf(.christmas, entries: app.kidsEntries(of: .christmas), width: width)
+                    }
+                }
+                if !library.favourites.isEmpty {
+                    KidsRow(title: "Favourites", items: library.favourites, width: width, symbol: "heart.fill")
+                        .leads(lead, library.favourites.first.flatMap { $0.artwork.poster ?? $0.artwork.backdrop }, at: 4)
                 }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("kids.home.watch")
         }
-        let new = app.kidsEntries(of: .new)
-        if new.count >= BrowseBuilder.least {
-            KidsTileRow(
-                title: "New", entries: Array(new.prefix(KidsOverview.rowLength)), width: width, listing: .new,
-                showsSeeAll: new.count > KidsOverview.rowLength)
+        if hasAudio {
+            VStack(alignment: .leading, spacing: KidsTheme.gap + 10) {
+                KidsRowTitle(title: "Listen", symbol: "headphones", tint: .stories, isGroup: true)
+                    .padding(.horizontal, KidsTheme.margin)
+                if !begun.isEmpty { KidsKeepListeningRow(books: begun, room: room, isWide: isWide) }
+                shelf(.stories, entries: stories, width: width)
+                shelf(.albums, entries: albums, width: width)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("kids.home.listen")
         }
-        let stories = app.kidsEntries(of: .stories)
-        if !stories.isEmpty {
-            KidsTileRow(
-                title: "Stories", entries: Array(stories.prefix(KidsOverview.rowLength)), width: width, listing: .stories,
-                showsSeeAll: true)
-        }
-        let albums = app.kidsEntries(of: .albums)
-        if !albums.isEmpty {
-            KidsTileRow(
-                title: "Albums", entries: Array(albums.prefix(KidsOverview.rowLength)), width: width, listing: .albums,
-                showsSeeAll: true)
+        if !hasVideo && !hasAudio { nothing }
+    }
+
+    @ViewBuilder
+    private func shelf(_ listing: KidsListing, entries: [KidsEntry], width: CGFloat) -> some View {
+        if !entries.isEmpty {
+            KidsTileRow(listing: listing, entries: Array(entries.prefix(KidsOverview.rowLength)), width: width)
         }
     }
 
@@ -193,7 +211,7 @@ struct KidsSectionView: View {
 
     // MARK: What is in it
 
-    /// Those with something of this place in them. One is no choice.
+    /// Allowed video categories with something to watch in this part of the library.
     private func categories(_ library: KidsLibrary) -> [CategoryShelf] {
         let kinds: Set<ItemKind> = switch section {
         case .home: Shelves.topLevelKinds
@@ -202,12 +220,7 @@ struct KidsSectionView: View {
         case .stories, .onHere: []
         }
         let fitting = library.categories.filter { $0.items.contains { kinds.contains($0.kind) } }
-        return fitting.count > 1 ? fitting : []
-    }
-
-    /// Rows need a few titles to be rows, and the banner over them. Without, Home is a grid.
-    private func hasRows(_ library: KidsLibrary) -> Bool {
-        !library.banner.isEmpty && (library.new.count >= BrowseBuilder.least || !library.favourites.isEmpty)
+        return section == .home || fitting.count > 1 ? fitting : []
     }
 
     private func cards(_ library: KidsLibrary) -> [ContinueCard] {

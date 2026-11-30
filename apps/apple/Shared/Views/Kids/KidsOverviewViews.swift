@@ -43,18 +43,18 @@ struct KidsEntryTile: View {
 
 /// A titled row of tiles that scrolls sideways, with "See all" at its end of the title.
 struct KidsTileRow: View {
-    let title: String
+    let listing: KidsListing
     let entries: [KidsEntry]
     let width: CGFloat
-    var listing: KidsListing?
     var showsSeeAll = true
 
     var body: some View {
+        let title = listing.title
         VStack(alignment: .leading, spacing: AppTheme.Space.m) {
-            HStack(alignment: .firstTextBaseline) {
-                KidsRowTitle(title: title)
+            HStack {
+                KidsRowTitle(title: title, symbol: listing.symbol, tint: listing.tint)
                 Spacer(minLength: AppTheme.Space.m)
-                if let listing, showsSeeAll {
+                if showsSeeAll {
                     NavigationLink(value: KidsRoute(listing: listing)) {
                         HStack(spacing: AppTheme.Space.xs) {
                             Text("See all")
@@ -156,17 +156,18 @@ extension AppModel {
     /// What the kids overview lists for one kind, from what this child may see: the films from
     /// the child's library, the music from the catalogue the server filtered for them.
     func kidsEntries(of listing: KidsListing) -> [KidsEntry] {
-        let hasMusic = music.isAvailable
-        let books = hasMusic ? kidsMusic.sortedBooks : []
-        let albums = hasMusic ? kidsMusic.sortedAlbums : []
         switch listing {
-        case .new:
-            return KidsOverview.new(
-                titles: kidsControl.screen.showsFilms ? kidsLibrary.new : [], books: books, albums: albums, limit: nil)
+        case .newVideos:
+            return kidsControl.screen.showsFilms ? KidsOverview.newVideos(in: kidsLibrary) : []
+        case .newAudio:
+            guard music.isAvailable else { return [] }
+            let catalogue = kidsMusic
+            return KidsOverview.newAudio(
+                books: Array(catalogue.books.values), albums: Array(catalogue.albums.values), now: environment.now(), limit: nil)
         case .stories:
-            return KidsOverview.stories(books, limit: nil)
+            return music.isAvailable ? KidsOverview.stories(kidsMusic.sortedBooks, limit: nil) : []
         case .albums:
-            return KidsOverview.albums(albums, limit: nil)
+            return music.isAvailable ? KidsOverview.albums(kidsMusic.sortedAlbums, limit: nil) : []
         case .christmas:
             return seasonalKidsFilms(.christmas).map { KidsEntry(kind: .title($0), addedAt: $0.addedAt) }
         }

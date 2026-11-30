@@ -26,7 +26,7 @@ struct KidsLibrary: Equatable, Sendable {
     /// What this child, or the household's children, watch most.
     var favourites: [Item] = []
     /// The household's top-level categories with something to watch in them, in its order,
-    /// each with those inside it. Empty when there is only one: that is no choice.
+    /// each with those inside it.
     var categories: [CategoryShelf] = []
     /// The banner of each of those and of the ones inside them, by `CategoryShelf.id`.
     var categoryBanners: [String: [BannerSlide]] = [:]
@@ -90,7 +90,6 @@ struct KidsLibrary: Equatable, Sendable {
         shelves.categories.removeAll { $0.source == .genre }
         let all = shelves.categories + shelves.groups.flatMap(\.categories)
         let offered = all.filter { Self.offers($0, groups: groups, limits: limits, in: catalogue) }
-        guard offered.count > 1 else { return }
         categories = offered
         categoryBanners = Dictionary(
             offered.flatMap(\.withSubcategories).map { ($0.id, builder.banner(of: $0.items)) }, uniquingKeysWith: { first, _ in first })

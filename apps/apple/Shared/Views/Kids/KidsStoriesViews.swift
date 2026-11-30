@@ -34,15 +34,15 @@ struct KidsStoriesPage: View {
                         KidsKeepListeningRow(books: begun, room: room, isWide: isWide)
                     }
                     // What was added lately, to hear first: only sound here.
-                    let new = app.kidsEntries(of: .new).filter { if case .title = $0.kind { false } else { true } }
+                    let new = app.kidsEntries(of: .newAudio)
                     if new.count >= 2 {
                         KidsTileRow(
-                            title: "New", entries: Array(new.prefix(KidsOverview.rowLength)),
+                            listing: .newAudio, entries: Array(new.prefix(KidsOverview.rowLength)),
                             width: isWide ? 210 : 172, showsSeeAll: false)
                     }
                     if !books.isEmpty {
                         VStack(alignment: .leading, spacing: AppTheme.Space.m) {
-                            KidsRowTitle(title: "Stories")
+                            KidsRowTitle(title: "Stories", symbol: AppSymbol.audiobooks, tint: .stories)
                                 .padding(.horizontal, KidsTheme.margin)
                             grid(room: room) { width in
                                 ForEach(books) { book in
@@ -60,7 +60,7 @@ struct KidsStoriesPage: View {
                     }
                     if !albums.isEmpty {
                         VStack(alignment: .leading, spacing: AppTheme.Space.m) {
-                            KidsRowTitle(title: "Music")
+                            KidsRowTitle(title: "Music Albums", symbol: "music.note", tint: .stories)
                                 .padding(.horizontal, KidsTheme.margin)
                             grid(room: room) { width in
                                 ForEach(albums) { album in
@@ -151,7 +151,7 @@ struct KidsKeepListeningRow: View {
     var body: some View {
         let width = isWide ? min(460, (room - KidsTheme.gap) / 2) : room * 0.86
         VStack(alignment: .leading, spacing: AppTheme.Space.m) {
-            KidsRowTitle(title: "Keep listening")
+            KidsRowTitle(title: "Keep Listening", symbol: "headphones", tint: .stories)
                 .padding(.horizontal, KidsTheme.margin)
             ScrollView(.horizontal) {
                 HStack(spacing: KidsTheme.gap) {

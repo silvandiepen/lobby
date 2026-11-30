@@ -14,14 +14,33 @@ struct KidsRoute: Hashable, Sendable {
 
 /// What a "See all" shows.
 enum KidsListing: String, Hashable, Sendable {
-    case new, stories, albums, christmas
+    case newVideos, newAudio, stories, albums, christmas
 
     var title: String {
         switch self {
-        case .new: "New"
+        case .newVideos: "New to Watch"
+        case .newAudio: "New to Listen"
         case .stories: "Stories"
-        case .albums: "Albums"
+        case .albums: "Music Albums"
         case .christmas: SeasonalCollection.christmas.title
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .newVideos: "play.rectangle.fill"
+        case .newAudio: "sparkles"
+        case .stories: AppSymbol.audiobooks
+        case .albums: "music.note"
+        case .christmas: "gift.fill"
+        }
+    }
+
+    var tint: KidsTheme.Section {
+        switch self {
+        case .newVideos: .movies
+        case .christmas: .onHere
+        case .newAudio, .stories, .albums: .stories
         }
     }
 }
