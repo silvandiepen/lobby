@@ -59,7 +59,12 @@ final class TVFocusWalk: XCTestCase {
         return focused("looking for \(identifier)").identifier == identifier
     }
 
-    func testEveryPageCanBeWalkedWithTheArrows() async throws {
+    func testAppleTVDisplaysTheCodeForManagerApproval() async throws {
+        try await pairAppleTV()
+        _ = waitFor("profile.Alex", "The viewers after approval", timeout: 30)
+    }
+
+    private func pairAppleTV() async throws {
         let servers = try TestServers.load()
         app.launchArguments = ["-lobby-mute", "YES", "-lobby-namespace", "tv-ui-tests", "-lobby-reset", "YES"]
         app.launch()
@@ -68,6 +73,7 @@ final class TVFocusWalk: XCTestCase {
         let enter = waitFor("connect.enterAddress", "Enter Address")
         XCTAssertTrue(reach("connect.enterAddress", with: .down), "Enter Address cannot be reached.")
         _ = enter
+        XCTAssertFalse(app.buttons["connect.outside"].exists)
         press(.select, "Enter Address")
         let field = waitFor("connect.address", "The address field")
         XCTAssertTrue(reach("connect.address", with: .up))
@@ -88,7 +94,14 @@ final class TVFocusWalk: XCTestCase {
             throw XCTSkip("This build has no Keychain. Build it signed for the simulator.")
         }
         let digits = (app.descendants(matching: .any)["connect.code"].value as? String ?? "").filter(\.isNumber)
+        XCTAssertEqual(digits.count, 6)
+        XCTAssertFalse(app.textFields.firstMatch.exists, "The code is entered on the manager's device.")
         try await ManagerAPI(server: servers.paired).approve(code: digits)
+
+    }
+
+    func testEveryPageCanBeWalkedWithTheArrows() async throws {
+        try await pairAppleTV()
 
         // Who is watching: the whole row with the arrows, and a choice.
         _ = waitFor("profile.Alex", "The viewers", timeout: 30)

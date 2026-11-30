@@ -391,6 +391,7 @@ targets:
       - package: LobbyKit
     settings:
       base:
+        CURRENT_PROJECT_VERSION: 3
         PRODUCT_BUNDLE_IDENTIFIER: mt.sil.lobby
         PRODUCT_NAME: Lobby
         TARGETED_DEVICE_FAMILY: "3"
