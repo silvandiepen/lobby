@@ -56,8 +56,8 @@ struct MusicArtistView: View {
                     }
                     .padding(.bottom, AppTheme.Space.xl)
                     .frame(width: width, alignment: .leading)
-                    .frame(maxWidth: .infinity)
                 }
+                .defaultScrollAnchor(.topLeading, for: .alignment)
                 .contentMargins(.horizontal, 0, for: .scrollContent)
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                 .clipped()

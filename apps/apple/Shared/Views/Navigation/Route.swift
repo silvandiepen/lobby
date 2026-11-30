@@ -97,7 +97,16 @@ extension View {
     /// Teaches a navigation stack to show the library's routes.
     func lobbyDestinations() -> some View {
         navigationDestination(for: Route.self) { route in
+            #if os(macOS)
+            switch route {
+            case .musicAlbum, .musicArtist:
+                RouteView(route: route)
+            default:
+                RouteView(route: route).opensPage(route)
+            }
+            #else
             RouteView(route: route).opensPage(route)
+            #endif
         }
     }
 }
