@@ -587,7 +587,7 @@ struct KidsFolderSwitch: View {
                         .fontWeight(.medium)
                     Text(isOn ? "On" : "Off")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(isOn ? Color.lobbyAccent(scheme) : .lobbySecondary)
+                        .foregroundStyle(isOn ? Color.lobbyAccent(scheme) : Color.lobbySecondaryText(scheme))
                         .padding(.horizontal, AppTheme.Space.s)
                         .padding(.vertical, 3)
                         .background(.primary.opacity(0.07), in: Capsule())
