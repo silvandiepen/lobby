@@ -12,7 +12,7 @@ struct MiniPlayer: View {
         let player = app.music.player
         if let track = player.currentTrack {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: AppTheme.Space.m) {
+                HStack(spacing: AppTheme.Space.l) {
                     details(track, player: player)
                         .frame(minWidth: 140, maxWidth: 235)
                     if player.book == nil { MusicFavouriteButton(id: track.id, kind: .track) }
@@ -24,8 +24,8 @@ struct MiniPlayer: View {
                     RoutePickerButton()
                     controls(player, showsQueue: true)
                 }
-                VStack(spacing: 0) {
-                    HStack(spacing: AppTheme.Space.s) {
+                VStack(spacing: AppTheme.Space.xs) {
+                    HStack(spacing: AppTheme.Space.m) {
                         details(track, player: player)
                         transport(player, expanded: false)
                         controls(player, showsQueue: false)
@@ -34,8 +34,8 @@ struct MiniPlayer: View {
                 }
             }
             .foregroundStyle(.primary)
-            .padding(.horizontal, AppTheme.Space.m)
-            .padding(.vertical, AppTheme.Space.s)
+            .padding(.horizontal, AppTheme.Space.l)
+            .padding(.vertical, AppTheme.Space.m)
             .lobbyPanel(cornerRadius: AppTheme.Radius.card)
             .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
             .padding(.horizontal, AppTheme.Space.m)
@@ -80,7 +80,7 @@ struct MiniPlayer: View {
     }
 
     private func transport(_ player: MusicPlayer, expanded: Bool) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: AppTheme.Space.xs) {
             if expanded, player.book == nil {
                 icon("shuffle", label: "Shuffle", selected: player.queue.isShuffled) {
                     player.setShuffled(!player.queue.isShuffled)
@@ -153,43 +153,37 @@ struct MiniPlayer: View {
 private struct MusicBarTimeline: View {
     let player: MusicPlayer
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var preview: Double?
+    private let thumbSize: CGFloat = 14
 
     var body: some View {
         let duration = player.timelineDuration
         let ready = duration.isFinite && duration > 0
         let limit = ready ? duration : 1
-        let elapsed = max(0, min(preview ?? player.timelineElapsed, limit))
+        let elapsed = max(0, min(ready ? preview ?? player.timelineElapsed : 0, limit))
         HStack(spacing: AppTheme.Space.s) {
             Text(MusicTime.clock(elapsed))
                 .accessibilityHidden(true)
-            Slider(
-                value: Binding(get: { elapsed }, set: { player.seekTimeline(to: $0) }),
-                in: 0...limit
-            )
-            .overlay {
-                if ready {
-                    GeometryReader { proxy in
-                        let width = max(1, proxy.size.width)
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .gesture(
-                                DragGesture(minimumDistance: 0)
-                                    .onChanged { preview = min(1, max(0, $0.location.x / width)) * duration }
-                                    .onEnded {
-                                        player.seekTimeline(to: min(1, max(0, $0.location.x / width)) * duration)
-                                        preview = nil
-                                    }
-                            )
-                    }
-                    .accessibilityHidden(true)
+            rail(fraction: elapsed / limit, duration: limit)
+                .frame(height: 32)
+                .focusable(ready)
+                .onKeyPress(.leftArrow) {
+                    player.seekTimeline(to: max(0, elapsed - 5))
+                    return .handled
                 }
-            }
-            .tint(Color.lobbyAccent(scheme))
-            .disabled(!ready)
-            .accessibilityLabel(player.book == nil ? "Track position" : "Story position")
-            .accessibilityValue(ready ? "\(MusicTime.clock(elapsed)) of \(MusicTime.clock(duration))" : "Duration unavailable")
-            .accessibilityIdentifier("music.mini.position")
+                .onKeyPress(.rightArrow) {
+                    player.seekTimeline(to: min(limit, elapsed + 5))
+                    return .handled
+                }
+                .disabled(!ready)
+                .accessibilityRepresentation {
+                    Slider(value: Binding(get: { elapsed }, set: { player.seekTimeline(to: $0) }), in: 0...limit)
+                        .disabled(!ready)
+                        .accessibilityLabel(player.book == nil ? "Track position" : "Story position")
+                        .accessibilityValue(ready ? "\(MusicTime.clock(elapsed)) of \(MusicTime.clock(duration))" : "Duration unavailable")
+                        .accessibilityIdentifier("music.mini.position")
+                }
             Text(ready ? MusicTime.clock(duration) : "–")
                 .accessibilityHidden(true)
         }
@@ -197,6 +191,40 @@ private struct MusicBarTimeline: View {
         .foregroundStyle(.lobbySecondary)
         .onChange(of: player.book?.id ?? player.queue.current?.id) {
             preview = nil
+        }
+    }
+
+    private func rail(fraction: Double, duration: Double) -> some View {
+        GeometryReader { proxy in
+            let travel = max(1, proxy.size.width - thumbSize)
+            let radius = thumbSize / 2
+            let progress = travel * fraction
+            let railColor = (scheme == .dark ? Color.white : .black).opacity(contrast == .increased ? 0.64 : 0.42)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(railColor)
+                    .overlay(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.lobbyAccent(scheme))
+                            .frame(width: progress)
+                    }
+                    .frame(height: 6)
+                    .padding(.horizontal, radius)
+                Circle()
+                    .fill(Color.lobbyProminentFill(scheme))
+                    .frame(width: thumbSize, height: thumbSize)
+                    .offset(x: progress)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { preview = min(1, max(0, ($0.location.x - radius) / travel)) * duration }
+                    .onEnded {
+                        player.seekTimeline(to: min(1, max(0, ($0.location.x - radius) / travel)) * duration)
+                        preview = nil
+                    }
+            )
         }
     }
 }
