@@ -103,3 +103,26 @@ rm -rf ~/lobby-demo
 
 And take the demo's id out of the introducer's `BOXES` again (deploy as above, with only the
 household's).
+
+## Apple TV App Review
+
+Apple TV 1.0 build 3 displays a six-digit device pairing code. The reviewer enters it at
+`/review/tv` with the separate review password. The page approves an exact, unexpired TV request
+as a viewer. The gateway forwards the TV’s pairing, browsing and playback routes to the demo
+server and keeps manager routes on loopback. This is for the open-movie review demo only.
+
+Save a random password of at least 24 characters to `state/tv-review.password`, readable by the
+demo user only. Keep it in the private App Review notes. The gateway also reads the existing
+`state/doorman.token` on the VPS.
+
+Run `server/runtime/bin/node tools/tv-review.ts` from the demo directory as a persistent user
+service. It listens on `127.0.0.1:8675`. Serve it over public HTTPS, and give App Review both
+the HTTPS server address and the same address with `/review/tv` appended. On the current demo VPS,
+the Tailscale Funnel command is:
+
+```sh
+sudo tailscale funnel --bg --https=443 http://127.0.0.1:8675
+```
+
+To retire Apple TV review access, turn off that Funnel listener and stop the
+`lobby-demo-tv-review` user service. The invitation doorman still handles the other platforms.
