@@ -527,32 +527,41 @@ struct FolderList: View {
                 .foregroundStyle(.lobbySecondary)
         }
         ForEach(model.folders) { folder in
-            VStack(alignment: .leading, spacing: AppTheme.Space.xs) {
-                HStack {
-                    Label(folder.displayName, systemImage: AppSymbol.folder)
+            VStack(alignment: .leading, spacing: AppTheme.Space.m) {
+                HStack(alignment: .top, spacing: AppTheme.Space.m) {
+                    Image(systemName: LibraryFolderPresentation.symbol(for: folder.hint))
                         .font(.headline)
-                    Spacer()
-                    Button("Remove", systemImage: "minus.circle", role: .destructive) { model.removeFolder(folder) }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.lobbyIcon)
-                        .accessibilityIdentifier("folder.remove")
+                        .foregroundStyle(.lobbySecondary)
+                        .frame(width: 30, height: 30)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: AppTheme.Space.xs) {
+                        Text(folder.displayName).font(.headline)
+                        Text(folder.path)
+                            .font(.footnote)
+                            .foregroundStyle(.lobbySecondary)
+                            .lineLimit(2)
+                            .truncationMode(.middle)
+                    }
+                    Spacer(minLength: AppTheme.Space.s)
+                    Button("Remove \(folder.displayName) from the library", systemImage: "minus.circle", role: .destructive) {
+                        model.removeFolder(folder)
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.lobbyIcon)
+                    .accessibilityIdentifier("folder.remove")
                 }
-                Text(folder.path)
-                    .font(.footnote)
-                    .foregroundStyle(.lobbySecondary)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                Picker("What Is in It", selection: Binding(
+                Picker("Media type", selection: Binding(
                     get: { folder.hint },
                     set: { hint in replace(folder) { $0.hint = hint } })
                 ) {
                     ForEach(ServerSettingsModel.kinds, id: \.self) { Text(ServerSettingsModel.kindName($0)).tag($0) }
                 }
-                Toggle("For the Children", isOn: Binding(
+                .accessibilityIdentifier("folder.mediaType")
+                KidsFolderSwitch(kind: folder.hint, isOn: Binding(
                     get: { folder.isForKids },
                     set: { kids in replace(folder) { $0.group = kids ? LibraryFolder.kidsGroup : nil } }))
             }
-            .padding(.vertical, AppTheme.Space.xs)
+            .padding(.vertical, AppTheme.Space.s)
         }
     }
 
@@ -561,6 +570,60 @@ struct FolderList: View {
         guard let index = list.firstIndex(where: { $0.path == folder.path }) else { return }
         change(&list[index])
         model.setFolders(list)
+    }
+}
+
+/// The Kids setting is a folder label. Viewing and listening rules are still configured per child.
+struct KidsFolderSwitch: View {
+    let kind: String
+    @Binding var isOn: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Space.xs) {
+            Toggle(isOn: $isOn) {
+                HStack(spacing: AppTheme.Space.s) {
+                    Label("Kids folder", systemImage: "person.2.fill")
+                        .fontWeight(.medium)
+                    Text(isOn ? "On" : "Off")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isOn ? Color.lobbyAccent(scheme) : Color.lobbySecondaryText(scheme))
+                        .padding(.horizontal, AppTheme.Space.s)
+                        .padding(.vertical, 3)
+                        .background(.primary.opacity(0.07), in: Capsule())
+                        .accessibilityHidden(true)
+                }
+            }
+            .toggleStyle(.switch)
+            .tint(Color.lobbyAccent(scheme))
+            .accessibilityLabel("Kids folder")
+            .accessibilityHint(LibraryFolderPresentation.kidsHelp(for: kind))
+            .accessibilityIdentifier("folder.kidsSwitch")
+            Text(LibraryFolderPresentation.kidsHelp(for: kind))
+                .font(.footnote)
+                .foregroundStyle(.lobbySecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+enum LibraryFolderPresentation {
+    static func symbol(for kind: String) -> String {
+        switch kind {
+        case "movies": AppSymbol.movies
+        case "series": AppSymbol.series
+        case "audiobooks": AppSymbol.audiobooks
+        case "music": AppSymbol.music
+        default: AppSymbol.folder
+        }
+    }
+
+    static func kidsHelp(for kind: String) -> String {
+        switch kind {
+        case "audiobooks", "music": "Include in the default Kids listening library."
+        default: "Put this folder in the Kids group. Each child’s viewing permissions still apply."
+        }
     }
 }
 

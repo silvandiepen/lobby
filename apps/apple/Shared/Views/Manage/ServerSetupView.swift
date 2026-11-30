@@ -110,16 +110,13 @@ struct FolderPickerSheet: View {
                     switch purpose {
                     case .library:
                         Section {
-                            Picker("What Is in It", selection: $hint) {
+                            Picker("Media type", selection: $hint) {
                                 ForEach(ServerSettingsModel.kinds, id: \.self) { Text(ServerSettingsModel.kindName($0)).tag($0) }
                             }
                             .accessibilityIdentifier("browse.kind")
-                            Toggle("For the Children", isOn: $forKids)
+                            KidsFolderSwitch(kind: hint, isOn: $forKids)
                         } footer: {
-                            Text(
-                                hint == "music" || hint == "audiobooks"
-                                    ? "This folder is added. Lobby only reads it. Music and stories for the children show in For Kids, and are all a child hears until a grown-up chooses otherwise."
-                                    : "This folder is added. Lobby only reads it. Folders for the children show in their part of the library.")
+                            Text("Lobby reads the files in this folder.")
                         }
                     case .importFolder:
                         Section {
