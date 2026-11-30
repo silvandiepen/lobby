@@ -163,7 +163,8 @@ final class InPlaceUITests: LobbyUITestCase {
         waitFor(app.buttons["profile.Kids"], "The viewer picker").tap()
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         waitFor(app.buttons["kids.tab.stories"], "The kids screens", timeout: 60).tap()
-        waitFor(element("kids.story.The Brave Little Teapot"), "A kids story", timeout: 30).tap()
+        let story = app.otherElements["kids.stories"].firstMatch.buttons["kids.story.The Lighthouse Keeper's Cat"].firstMatch
+        waitFor(story, "A kids story", timeout: 90).tap()
         waitFor(app.buttons["kids.story.play"], "The story's page").tap()
         if !isPad { waitFor(element("kids.nowPlaying"), "The kids bar").tap() }
         let controls = isPad

@@ -664,7 +664,6 @@ private struct KidsPlaybackPosition: View {
             ProgressBar(
                 fraction: duration > 0 ? min(1, elapsed / duration) : 0, track: KidsTheme.track,
                 fill: KidsTheme.progress, height: 12)
-                .allowsHitTesting(false)
             HStack {
                 Text(MusicTime.clock(elapsed))
                 Spacer()
@@ -677,6 +676,9 @@ private struct KidsPlaybackPosition: View {
             .font(.headline.monospacedDigit())
             .foregroundStyle(KidsTheme.words.opacity(0.85))
         }
+        // Keep drags over the position from turning into a navigation swipe on iPad.
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0).onChanged { _ in })
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Position")
         .accessibilityValue("\(MusicTime.clock(elapsed)) of \(MusicTime.clock(duration))")
