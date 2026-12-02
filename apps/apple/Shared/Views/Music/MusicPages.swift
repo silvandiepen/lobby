@@ -218,37 +218,6 @@ struct MusicAlbumsView: View {
     }
 }
 
-/// Every artist, by name.
-struct MusicArtistsView: View {
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        let artists = app.music.catalogue.sortedArtists
-        Group {
-            if artists.isEmpty {
-                MusicEmpty()
-            } else {
-                List(artists) { artist in
-                    NavigationLink(value: Route.musicArtist(artist.id)) {
-                        HStack(spacing: AppTheme.Space.m) {
-                            MusicCover(
-                                coverID: app.music.catalogue.albums(ofArtist: artist.id).first?.coverId, size: 44, radius: 22,
-                                symbol: AppSymbol.artists)
-                            Text(artist.name)
-                                .font(.body)
-                        }
-                    }
-                    .lobbyPanelRow(isFirst: artist.id == artists.first?.id, isLast: artist.id == artists.last?.id)
-                    .accessibilityIdentifier("music.artist.\(artist.name)")
-                }
-                .lobbyReadableList()
-            }
-        }
-        .lobbyPage()
-        .navigationTitle("Artists")
-    }
-}
-
 /// Every song, by title, with Shuffle on top.
 struct MusicSongsView: View {
     @Environment(AppModel.self) private var app
