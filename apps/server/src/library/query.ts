@@ -199,7 +199,7 @@ export class TitleQueries {
        join item on item.id = item_asset.item_id
        where item_asset.role = 'main' and asset.state = 'probed'
          and item.kind in ('movie', 'personal', 'episode')
-       order by item_asset.item_id, item_asset.part, asset.rel_path`,
+       order by item_asset.item_id, case when item_asset.edition = 'Offline 720p' then 1 else 0 end, item_asset.part, asset.rel_path`,
     )) {
       files.set(row.item_id, [...(files.get(row.item_id) ?? []), row]);
     }

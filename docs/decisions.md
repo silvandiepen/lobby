@@ -852,3 +852,26 @@ Migration 34 adds the countdown table after the rest-grant field in migration 33
 Lobby shows **Christmas Movies** from November 25 through January 6, inclusive, using the device's local time zone. The row appears on Home when the viewer has matching films. **See all** opens the filtered film list. Turn **Seasonal Shelves** off in Settings under **This Device**, or from the viewer page on Apple TV.
 
 The apps build the shelf from the visible catalogue, including offline copies when applicable. Kids Home uses only the films the child may watch. Matches come from Christmas words in film titles, a household category explicitly named for Christmas, and known holiday films such as *Home Alone* and *Elf*. The decision uses the title and year for classics with ambiguous names. No server configuration or new metadata field is required.
+
+
+## Compact movie downloads (LOBBY-181)
+
+A household manager can prepare a compact edition with `tools/compact-movies.ts` on Lobby Server.
+The encoder reads the original through the catalogue and writes a separate H.264 MP4 in
+`~/lobby/offline-versions`. Register that directory as a movie library folder named Offline copies.
+Each finished copy keeps the source's movie identity and uses the edition name `Offline 720p`.
+The encoder checks resolution, duration, playback format and a maximum of 1,000,000,000 bytes
+before publishing the file. The selected audio tracks are encoded to stereo AAC. Text subtitles
+are carried into MP4. The original remains the preferred streaming and manager download file.
+
+The movie download button on iPhone, iPad and Mac offers Original and 720p with their sizes when
+both are available, including in Kids mode. It sends the chosen asset to the existing download
+queue. The same item ID keeps progress and favourites together. Updates of an existing download
+keep its chosen asset when available.
+
+For example, on the Pi after copying the tool under `~/lobby/tools`:
+
+```sh
+systemd-run --user --unit=lobby-compact-movies --property=Nice=15 --property=CPUQuota=200% \
+  "$HOME/lobby/runtime/bin/node" "$HOME/lobby/tools/compact-movies.ts" "Example Film|2020"
+```

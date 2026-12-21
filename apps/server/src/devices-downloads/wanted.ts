@@ -330,7 +330,7 @@ export class WantedStore {
        cross join asset on asset.id = item_asset.asset_id
        cross join source on source.id = asset.source_id
        where item_asset.role = 'main' and asset.state = 'probed'
-       order by item_asset.edition, item_asset.part, asset.rel_path`,
+       order by case when item_asset.edition = 'Offline 720p' then 1 else 0 end, item_asset.edition, item_asset.part, asset.rel_path`,
       [JSON.stringify(order)],
     );
     const byItem = new Map<string, FileRow[]>();

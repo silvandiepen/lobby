@@ -180,7 +180,7 @@ enum PlayActionBuilder {
         guard item.kind == .movie else { return [] }
         let complete = downloadableFiles(for: item, capabilities: capabilities).filter { $0.part == nil }
         let compact = complete.filter { $0.edition == "Offline 720p" }
-        guard !compact.isEmpty, let original = complete.first(where: { $0.edition != "Offline 720p" }) else { return [] }
+        guard !compact.isEmpty, let original = complete.filter({ $0.edition != "Offline 720p" }).max(by: { $0.sizeBytes < $1.sizeBytes }) else { return [] }
         return [original] + compact
     }
 
