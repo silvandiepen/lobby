@@ -11,6 +11,7 @@ struct DownloadButton: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.motion) private var motion
     @State private var confirmsRemoval = false
+    @State private var choosesQuality = false
 
     var body: some View {
         let status = app.downloadStatus(for: item.id)
@@ -51,6 +52,10 @@ struct DownloadButton: View {
         }
         .animation(motion.animation(.list), value: status)
         .sensoryFeedback(trigger: status.kind) { old, now in Self.feedback(from: old, to: now) }
+        .downloadQualityDialog(choices: app.downloadChoices(for: item), isPresented: $choosesQuality) { assetID in
+            guard let current = app.item(item.id) else { return }
+            Task { await app.download(current, assetID: assetID) }
+        }
         .confirmationDialog("Remove this download?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
             Button("Remove from This Device", systemImage: AppSymbol.remove, role: .destructive) {
                 Task { await app.removeDownload(itemID: item.id) }
@@ -74,6 +79,8 @@ struct DownloadButton: View {
         guard let action else { return }
         if action == .remove {
             confirmsRemoval = true
+        } else if action == .download, app.downloadChoices(for: item).count > 1 {
+            choosesQuality = true
         } else {
             Task { await app.perform(action, on: item) }
         }
@@ -88,7 +95,8 @@ struct DownloadButton: View {
     /// "Download · 1.8 GB" before, the state after.
     static func title(_ status: DownloadStatus, item: Item) -> String {
         guard status.kind == .notDownloaded else { return status.label }
-        let size = item.mainFiles.first.map { MediaFormat.size(bytes: $0.sizeBytes) }
+        let size = item.mainFiles.contains { $0.edition == "Offline 720p" } ? nil
+            : item.mainFiles.first.map { MediaFormat.size(bytes: $0.sizeBytes) }
         return ["Download", size].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -211,6 +219,7 @@ struct DownloadCircle: View {
     @Environment(\.motion) private var motion
     @Environment(\.colorScheme) private var scheme
     @State private var confirmsRemoval = false
+    @State private var choosesQuality = false
 
     var body: some View {
         let status = app.downloadStatus(for: item.id)
@@ -247,6 +256,10 @@ struct DownloadCircle: View {
             }
         }
         .sensoryFeedback(trigger: status.kind) { old, now in DownloadButton.feedback(from: old, to: now) }
+        .downloadQualityDialog(choices: app.downloadChoices(for: item), isPresented: $choosesQuality) { assetID in
+            guard let current = app.item(item.id) else { return }
+            Task { await app.download(current, assetID: assetID) }
+        }
         .confirmationDialog("Remove this download?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
             Button("Remove from This Device", systemImage: AppSymbol.remove, role: .destructive) {
                 Task { await app.removeDownload(itemID: item.id) }
@@ -272,8 +285,26 @@ struct DownloadCircle: View {
         guard let action else { return }
         if action == .remove {
             confirmsRemoval = true
+        } else if action == .download, app.downloadChoices(for: item).count > 1 {
+            choosesQuality = true
         } else {
             Task { await app.perform(action, on: item) }
+        }
+    }
+}
+
+extension View {
+    func downloadQualityDialog(
+        choices: [MediaFile], isPresented: Binding<Bool>, choose: @escaping (String) -> Void
+    ) -> some View {
+        confirmationDialog("Download quality", isPresented: isPresented, titleVisibility: .visible) {
+            ForEach(choices, id: \.assetId) { file in
+                let quality = file.edition == "Offline 720p" ? "720p" : "Original"
+                Button("\(quality) · \(MediaFormat.size(bytes: file.sizeBytes))") {
+                    choose(file.assetId)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
         }
     }
 }

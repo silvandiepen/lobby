@@ -98,7 +98,9 @@ enum PlayActionBuilder {
     static func action(
         for item: Item, show: Item? = nil, progress: PlaybackProgress?, context: PlaybackContext
     ) -> PlayAction {
-        let candidates = item.mainFiles
+        let candidates = item.mainFiles.sorted { first, second in
+            first.edition != "Offline 720p" && second.edition == "Offline 720p"
+        }
 
         // A copy on this device plays whatever the server says about the file right now, and
         // whether or not the server can be reached.
@@ -164,8 +166,26 @@ enum PlayActionBuilder {
 
     /// The file a download fetches: the one Play would use from the server. nil when nothing
     /// of this item can be played on this device.
-    static func fileToDownload(for item: Item, capabilities: DeviceCapabilities) -> MediaFile? {
-        item.mainFiles.first { file in
+    static func fileToDownload(
+        for item: Item, capabilities: DeviceCapabilities, preferredAssetID: String? = nil
+    ) -> MediaFile? {
+        let files = downloadableFiles(for: item, capabilities: capabilities)
+        return files.first { $0.assetId == preferredAssetID }
+            ?? files.first { $0.edition != "Offline 720p" }
+            ?? files.first
+    }
+
+    /// Compact editions are complete films. Multipart files cannot be chosen as alternate copies.
+    static func downloadChoices(for item: Item, capabilities: DeviceCapabilities) -> [MediaFile] {
+        guard item.kind == .movie else { return [] }
+        let complete = downloadableFiles(for: item, capabilities: capabilities).filter { $0.part == nil }
+        let compact = complete.filter { $0.edition == "Offline 720p" }
+        guard !compact.isEmpty, let original = complete.first(where: { $0.edition != "Offline 720p" }) else { return [] }
+        return [original] + compact
+    }
+
+    private static func downloadableFiles(for item: Item, capabilities: DeviceCapabilities) -> [MediaFile] {
+        item.mainFiles.filter { file in
             switch PlaybackPlanner.decide(for: file, capabilities: capabilities) {
             case .direct, .needsPreparedPlayback: true
             case .notPlayable: false
