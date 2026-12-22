@@ -2118,7 +2118,7 @@ final class AppModel {
         guard let file else { return }
         await environment.downloads.enqueue(
             item, file: file, show: item.kind == .episode ? wholeCatalogue.show(of: item) : nil,
-            allowsCellular: downloadsUseMobileData)
+            allowsCellular: downloadsUseMobileData, replaceExisting: assetID != nil)
     }
 
     func pauseDownload(itemID: String) async {

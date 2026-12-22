@@ -17,7 +17,11 @@ struct DownloadButton: View {
         let status = app.downloadStatus(for: item.id)
         VStack(alignment: .leading, spacing: AppTheme.Space.s) {
             Button {
-                act(status.actions.first, status: status)
+                if status.kind == .downloaded, app.downloadChoices(for: item).count > 1 {
+                    choosesQuality = true
+                } else {
+                    act(status.actions.first, status: status)
+                }
             } label: {
                 HStack(spacing: AppTheme.Space.s) {
                     DownloadSymbol(status: status)
@@ -52,7 +56,7 @@ struct DownloadButton: View {
         }
         .animation(motion.animation(.list), value: status)
         .sensoryFeedback(trigger: status.kind) { old, now in Self.feedback(from: old, to: now) }
-        .downloadQualityDialog(choices: app.downloadChoices(for: item), isPresented: $choosesQuality) { assetID in
+        .downloadQualityDialog(choices: app.downloadChoices(for: item), currentAssetID: app.downloads[item.id]?.assetID, isPresented: $choosesQuality) { assetID in
             guard let current = app.item(item.id) else { return }
             Task { await app.download(current, assetID: assetID) }
         }
@@ -224,7 +228,11 @@ struct DownloadCircle: View {
     var body: some View {
         let status = app.downloadStatus(for: item.id)
         Button {
-            act(status.actions.first)
+            if status.kind == .downloaded, app.downloadChoices(for: item).count > 1 {
+                choosesQuality = true
+            } else {
+                act(status.actions.first)
+            }
         } label: {
             ZStack {
                 RoundFill()
@@ -256,7 +264,7 @@ struct DownloadCircle: View {
             }
         }
         .sensoryFeedback(trigger: status.kind) { old, now in DownloadButton.feedback(from: old, to: now) }
-        .downloadQualityDialog(choices: app.downloadChoices(for: item), isPresented: $choosesQuality) { assetID in
+        .downloadQualityDialog(choices: app.downloadChoices(for: item), currentAssetID: app.downloads[item.id]?.assetID, isPresented: $choosesQuality) { assetID in
             guard let current = app.item(item.id) else { return }
             Task { await app.download(current, assetID: assetID) }
         }
@@ -295,12 +303,12 @@ struct DownloadCircle: View {
 
 extension View {
     func downloadQualityDialog(
-        choices: [MediaFile], isPresented: Binding<Bool>, choose: @escaping (String) -> Void
+        choices: [MediaFile], currentAssetID: String? = nil, isPresented: Binding<Bool>, choose: @escaping (String) -> Void
     ) -> some View {
         confirmationDialog("Download quality", isPresented: isPresented, titleVisibility: .visible) {
             ForEach(choices, id: \.assetId) { file in
                 let quality = file.edition == "Offline 720p" ? "720p" : "Original"
-                Button("\(quality) · \(MediaFormat.size(bytes: file.sizeBytes))") {
+                Button("\(quality) · \(MediaFormat.size(bytes: file.sizeBytes))\(file.assetId == currentAssetID ? " (Current)" : "")") {
                     choose(file.assetId)
                 }
             }

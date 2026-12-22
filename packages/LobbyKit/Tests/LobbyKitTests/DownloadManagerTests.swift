@@ -482,6 +482,32 @@ struct DownloadManagerTests {
         #expect(try Data(contentsOf: try #require(await manager.localFile(itemID: "film"))) == replacement)
     }
 
+    @Test func replacingDownloadQualityKeepsTheExistingCopyUntilVerified() async throws {
+        let manager = manager()
+        await manager.start(using: client)
+        await enqueue(manager)
+        await wait(manager) { $0.state == .verified }
+        let old = try #require(await manager.localFile(itemID: "film"))
+
+        var item = Self.item()
+        var compact = Self.item(revision: "compact").files[0]
+        compact.assetId = "a2"
+        item.files.append(compact)
+        let replacement = Self.bytes(700_000, seed: 3)
+        serve(replacement, revision: "compact")
+        server.change { $0.holdAfterBytes = 200_000 }
+        await manager.enqueue(item, file: compact, allowsCellular: false, replaceExisting: true)
+        await wait(manager) { ($0.transfer?.receivedBytes ?? 0) > 0 }
+        #expect(await manager.localFile(itemID: "film") == old)
+
+        server.release()
+        let record = await wait(manager) { $0.state == .verified }
+        #expect(record.assetID == "a2")
+        #expect(record.local?.revision == "compact")
+        #expect(!FileManager.default.fileExists(atPath: old.path))
+        #expect(try Data(contentsOf: try #require(await manager.localFile(itemID: "film"))) == replacement)
+    }
+
     @Test func aCopyOfSomethingGoneFromTheServerIsFlaggedNotDeleted() async throws {
         let manager = manager()
         await manager.start(using: client)

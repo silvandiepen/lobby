@@ -281,10 +281,10 @@ public actor DownloadManager {
     /// - Parameters:
     ///   - file: The file to fetch, normally the one the app would play.
     ///   - show: The episode's show, for grouping on the Downloads screen.
-    public func enqueue(_ item: Item, file: MediaFile, show: Item? = nil, allowsCellular: Bool) {
+    public func enqueue(_ item: Item, file: MediaFile, show: Item? = nil, allowsCellular: Bool, replaceExisting: Bool = false) {
         loadIfNeeded()
         if var existing = records[item.id] {
-            if existing.state.isActive || existing.isVerifiedAndCurrent {
+            if existing.state.isActive || (existing.isVerifiedAndCurrent && (!replaceExisting || existing.assetID == file.assetId)) {
                 // Already here or on its way because a manager wanted it: now it is also
                 // the person's own, and stays when the manager takes it off the list.
                 if !existing.isOwn {
@@ -298,6 +298,7 @@ public actor DownloadManager {
                 // Another file now: nothing of a half-fetched one applies.
                 discardPartial(item.id)
                 existing.transfer = nil
+                existing.wanted = nil
             }
             existing.own = true
             existing.assetID = file.assetId
@@ -453,7 +454,7 @@ public actor DownloadManager {
                     record.state = .queued
                     record.retried = false
                 }
-                record.wanted = file
+                record.wanted = record.assetID == asset.assetId ? file : nil
                 records[item.id] = record
             } else {
                 let show = item.kind == .episode ? catalogue.show(of: item) : nil

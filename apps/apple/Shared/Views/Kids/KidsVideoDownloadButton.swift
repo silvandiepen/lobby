@@ -26,11 +26,15 @@ struct KidsVideoDownloadButton: View {
                     }
                     .buttonStyle(.lobbyPill)
                     .accessibilityHint(hint(for: action))
+                } else if status.kind == .downloaded, choices.count > 1 {
+                    Button { choosesQuality = true } label: { badge(status) }
+                        .buttonStyle(.lobbyPill)
+                        .accessibilityHint("Choose download quality")
                 } else {
                     badge(status)
                 }
             }
-            .downloadQualityDialog(choices: choices, isPresented: $choosesQuality) { assetID in
+            .downloadQualityDialog(choices: choices, currentAssetID: app.downloads[item.id]?.assetID, isPresented: $choosesQuality) { assetID in
                 Task { await app.performKidsDownload(.download, itemID: item.id, assetID: assetID) }
             }
             .accessibilityElement(children: .combine)
