@@ -320,17 +320,44 @@ extension ButtonStyle where Self == TileButtonStyle {
 struct KidsPoster: View {
     let item: Item
     let width: CGFloat
+    var showsWatch = false
+    @Environment(AppModel.self) private var app
 
     var body: some View {
+        let watch = watchState
         ArtworkView(artwork: item.artwork.poster, width: width) {
             TitleTile(title: item.title, picture: item.artwork.poster == nil ? item.artwork.backdrop : nil, width: width)
         }
         .frame(width: width, height: width / AppTheme.posterAspect)
+        .overlay(alignment: .bottom) {
+            if showsWatch, let label = watch.label {
+                VStack(spacing: AppTheme.Space.xs) {
+                    Label(label, systemImage: watch == .watched ? "checkmark.circle.fill" : "play.circle.fill")
+                        .font(.caption.weight(.bold))
+                    if case .inProgress(let fraction?) = watch {
+                        ProgressBar(fraction: fraction, track: KidsTheme.track, fill: KidsTheme.progress, height: 6)
+                    }
+                }
+                .foregroundStyle(KidsTheme.words)
+                .frame(maxWidth: .infinity)
+                .padding(AppTheme.Space.s)
+                .background(KidsTheme.scrim)
+            }
+        }
         .kidsFrame(radius: KidsTheme.posterRadius)
         .tileArtworkSource(cornerRadius: KidsTheme.posterRadius)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.title)
+        .accessibilityLabel([item.title, showsWatch ? watch.label : nil].compactMap { $0 }.joined(separator: ", "))
     }
+
+    private var watchState: WatchState {
+        guard showsWatch else { return .unwatched }
+        if item.kind == .show {
+            return ShowDetail(show: item, catalogue: app.kidsLibrary.onDevice, progress: app.progress, context: app.playbackContext).watch
+        }
+        return WatchState(progress: app.progress[item.id], durationMs: item.displayDurationMs)
+    }
+
 }
 
 /// Goes on with a film or series at once.

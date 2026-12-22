@@ -1236,10 +1236,14 @@ final class AppModel {
     /// The pictures of what is downloaded stay on the device: fetched when a download is
     /// done, removed with it.
     private func keepArtworkOfDownloads() {
+        // The music observer may fire while the video records are still being restored.
+        guard phase != .launching else { return }
         let copies = Set(playbackContext.localCopies.keys)
+        let stored = copies.compactMap { downloads[$0]?.item }
+        let artworkCatalogue = Catalogue(items: stored + wholeCatalogue.limited(to: copies).items)
         // Music's covers stay beside the films' pictures.
-        let wanted = DownloadArtwork.wanted(for: copies, in: wholeCatalogue) + music.keptCovers
-        let banners = DownloadArtwork.banners(for: copies, in: wholeCatalogue)
+        let wanted = DownloadArtwork.wanted(for: copies, in: artworkCatalogue) + music.keptCovers
+        let banners = DownloadArtwork.banners(for: copies, in: artworkCatalogue)
         let client = serverIsOutOfReach ? nil : client
         artworkKeeping?.cancel()
         artworkKeeping = Task { [artwork = environment.artwork] in
@@ -2118,7 +2122,7 @@ final class AppModel {
         guard let file else { return }
         await environment.downloads.enqueue(
             item, file: file, show: item.kind == .episode ? wholeCatalogue.show(of: item) : nil,
-            allowsCellular: downloadsUseMobileData)
+            allowsCellular: downloadsUseMobileData, replaceExisting: assetID != nil)
     }
 
     func pauseDownload(itemID: String) async {

@@ -89,6 +89,7 @@ actor ArtworkLoader {
                 return image
             }
             guard let http = response as? HTTPURLResponse, http.statusCode == 200, let image = Self.decode(data) else {
+                if let image = keptImage() { return image }
                 throw LobbyError.invalidResponse("No picture for artwork \(artwork.id).")
             }
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -167,7 +168,7 @@ actor ArtworkLoader {
     ///   - banners: The ids of the ones that fill a window, and are kept larger.
     ///   - client: nil when the server is out of reach: nothing is fetched then.
     func keep(_ wanted: [Artwork], banners: Set<String> = [], using client: LobbyClient?) async {
-        guard let keptDirectory else { return }
+        guard let keptDirectory, !Task.isCancelled else { return }
         func name(_ artwork: Artwork) -> String { Self.keptName(for: artwork.id, isBanner: banners.contains(artwork.id)) }
         let names = Dictionary(wanted.map { (name($0), $0) }, uniquingKeysWith: { first, _ in first })
         // The logos and the colours live in the same folder and are not a download's pictures.
@@ -182,10 +183,19 @@ actor ArtworkLoader {
         }
         guard let client else { return }
         for (name, artwork) in names where !present.contains(name) {
-            let request = client.authorizedRequest(for: client.artworkURL(artwork, width: banners.contains(artwork.id) ? Self.keptBannerWidth : Self.keptWidth))
-            guard let (data, response) = try? await Self.data(for: request, session: session, sleep: sleep),
-                (response as? HTTPURLResponse)?.statusCode == 200, Self.decode(data) != nil
-            else { continue }
+            guard !Task.isCancelled else { return }
+            let width = banners.contains(artwork.id) ? Self.keptBannerWidth : Self.keptWidth
+            let cached = directory.appending(path: Self.fileName(for: "\(artwork.id)-\(width.rawValue)"))
+            let data: Data
+            if let picture = try? Data(contentsOf: cached), Self.decode(picture) != nil {
+                data = picture
+            } else {
+                let request = client.authorizedRequest(for: client.artworkURL(artwork, width: width))
+                guard let (picture, response) = try? await Self.data(for: request, session: session, sleep: sleep),
+                    !Task.isCancelled, (response as? HTTPURLResponse)?.statusCode == 200, Self.decode(picture) != nil
+                else { continue }
+                data = picture
+            }
             try? FileManager.default.createDirectory(at: keptDirectory, withIntermediateDirectories: true)
             try? data.write(to: keptDirectory.appending(path: name, directoryHint: .notDirectory), options: .atomic)
             let small = Self.keptName(for: artwork.id, isBanner: false)

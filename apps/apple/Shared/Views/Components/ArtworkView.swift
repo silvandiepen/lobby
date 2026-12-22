@@ -22,6 +22,11 @@ struct ArtworkView<Fallback: View>: View {
     /// It is not there, or not soon.
     @State private var showsFallback = false
 
+    private struct Request: Equatable {
+        let artworkID: String?
+        let offline: Bool
+    }
+
     var body: some View {
         ZStack {
             if artwork == nil || showsFallback {
@@ -40,7 +45,7 @@ struct ArtworkView<Fallback: View>: View {
                     .transition(.opacity)
             }
         }
-        .task(id: artwork?.id) {
+        .task(id: Request(artworkID: artwork?.id, offline: app.serverIsOutOfReach)) {
             guard let artwork else {
                 image = nil
                 return
@@ -57,7 +62,7 @@ struct ArtworkView<Fallback: View>: View {
             // What was in memory is there at once: scrolling back does not flicker.
             withAnimation(ContinuousClock.now - asked > .milliseconds(60) ? motion.animation(.artwork) : nil) {
                 image = picture
-                if picture == nil { showsFallback = true }
+                showsFallback = picture == nil
             }
         }
     }

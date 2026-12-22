@@ -18,6 +18,21 @@ import Testing
             isWaitingForNetwork: waiting)
     }
 
+    @Test func onlyALargerVerifiedCopyOffersOneTapReplacement() {
+        var compact = Make.file(.direct, assetID: "compact", sizeBytes: 900_000_000)
+        compact.edition = "Offline 720p"
+        var downloaded = record(.verified, local: true)
+        #expect(PlayActionBuilder.smallerDownload(for: downloaded, choices: [compact])?.assetId == "compact")
+        downloaded.assetID = "compact"
+        #expect(PlayActionBuilder.smallerDownload(for: downloaded, choices: [compact]) == nil)
+        downloaded.assetID = "a1"
+        downloaded.local?.sizeBytes = 800_000_000
+        #expect(PlayActionBuilder.smallerDownload(for: downloaded, choices: [compact]) == nil)
+        downloaded.state = .downloading
+        downloaded.local?.sizeBytes = 2_000_000_000
+        #expect(PlayActionBuilder.smallerDownload(for: downloaded, choices: [compact]) == nil)
+    }
+
     @Test func everyStateHasItsOwnWordsAndSymbol() {
         let states: [DownloadStatus] = [
             DownloadStatus(record: nil),
@@ -344,6 +359,42 @@ struct AppDownloadTests {
         let after = test.launch()
         await after.start()
         #expect(await after.artwork(Artwork(id: "up-poster"), pixelWidth: 390) == nil)
+    }
+
+    @Test func reconnectBackfillsTheArtworkOfExistingVideoDownloads() async throws {
+        test.household.change { state in
+            let film = state.items.firstIndex { $0.id == "up" }!
+            state.items[film].artwork = ArtworkSet(poster: Artwork(id: "up-poster"))
+            let show = state.items.firstIndex { $0.kind == .show }!
+            state.items[show].artwork = ArtworkSet(poster: Artwork(id: "wild-poster"))
+            state.progress["alex"] = ["up": Make.progress("up", positionMs: 900_000)]
+        }
+        let app = try await test.launchPaired(as: "alex")
+        await app.download(try #require(app.item("up")))
+        await app.download(try #require(app.item("wild-s1e1")))
+        await wait(app) { $0.downloadStatus(for: "up").kind == .downloaded && $0.downloadStatus(for: "wild-s1e1").kind == .downloaded }
+        await app.finishKeepingArtwork()
+
+        test.household.change { $0.offline = true }
+        await app.refresh()
+        #expect(await app.artwork(Artwork(id: "up-poster"), pixelWidth: 390) == nil)
+        let picture = try Make.jpeg(width: 40, height: 60)
+        test.household.change {
+            $0.offline = false
+            $0.pictures = ["up-poster": picture, "wild-poster": picture]
+        }
+        await app.refresh()
+        await app.finishKeepingArtwork()
+
+        test.household.change { $0.offline = true }
+        let offline = test.launch()
+        await offline.start()
+        #expect(await offline.artwork(Artwork(id: "up-poster"), pixelWidth: 390) != nil)
+        #expect(await offline.artwork(Artwork(id: "wild-poster"), pixelWidth: 390) != nil)
+        let film = try #require(offline.item("up"))
+        #expect(offline.movieDetail(for: film).action.request?.startPositionMs == 900_000)
+        await offline.markWatched(itemID: "up")
+        #expect(offline.movieDetail(for: film).watch == .watched)
     }
 
     @Test func downloadSeasonSaysWhatItNeedsAndFetchesWhatCanPlay() async throws {
