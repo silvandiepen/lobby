@@ -243,7 +243,7 @@ struct KidsPosterLink: View {
     var body: some View {
         let route = KidsRoute(itemID: item.id, onlyOnDevice: onlyOnDevice)
         NavigationLink(value: route) {
-            KidsPoster(item: item, width: width)
+            KidsPoster(item: item, width: width, showsWatch: onlyOnDevice)
         }
         .buttonStyle(.kidsTile(opens: route))
         .accessibilityIdentifier("kids.poster.\(item.title)")

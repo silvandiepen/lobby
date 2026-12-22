@@ -303,7 +303,11 @@ private struct KidsEpisode: View {
                                 .minimumScaleFactor(0.6)
                                 .multilineTextAlignment(.leading)
                         }
-                        if case .inProgress(let fraction?) = episode.watch {
+                        if episode.watch == .watched {
+                            Label("Watched", systemImage: "checkmark.circle.fill")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(KidsTheme.words)
+                        } else if case .inProgress(let fraction?) = episode.watch {
                             ProgressBar(fraction: fraction, track: KidsTheme.track, fill: KidsTheme.progress, height: 8)
                         }
                     }

@@ -133,31 +133,56 @@ private struct DownloadRow: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let item = app.item(row.id) ?? row.item
+        let progress = app.progress[item.id]
+        let artwork = item.artwork.still ?? item.artwork.poster ?? item.artwork.backdrop
+            ?? app.wholeCatalogue.show(of: item)?.artwork.poster
+        let watch = WatchState(progress: progress, durationMs: item.displayDurationMs)
         HStack(spacing: AppTheme.Space.m) {
             Button {
                 play()
             } label: {
-                VStack(alignment: .leading, spacing: AppTheme.Space.xs) {
-                    Text(row.title)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.leading)
-                    Label {
-                        Text([row.caption, row.status.label, row.status.percentText, row.sizeText].compactMap { $0 }.joined(separator: " · "))
-                    } icon: {
-                        Image(systemName: row.status.symbol)
-                            .contentTransition(.symbolEffect(.replace))
-                            .foregroundStyle(tint)
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.lobbySecondary)
-                    if let fraction = row.status.fraction {
-                        ProgressBar(fraction: fraction, track: Color.lobbySurfaceRaised(scheme), fill: Color.lobbyAccent(scheme))
-                    }
-                    if let detail = row.status.detail {
-                        Text(detail)
-                            .font(.footnote)
+                HStack(spacing: AppTheme.Space.m) {
+                    ArtworkView(artwork: artwork, width: 58) {
+                        Image(systemName: "film")
                             .foregroundStyle(.lobbySecondary)
+                    }
+                    .frame(width: 58, height: 82)
+                    .background(Color.lobbySurfaceRaised(scheme))
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.tile))
+                    .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: AppTheme.Space.xs) {
+                        Text(row.title)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .multilineTextAlignment(.leading)
+                        Label {
+                            Text([row.caption, row.status.label, row.status.percentText, row.sizeText].compactMap { $0 }.joined(separator: " · "))
+                        } icon: {
+                            Image(systemName: row.status.symbol)
+                                .contentTransition(.symbolEffect(.replace))
+                                .foregroundStyle(tint)
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(.lobbySecondary)
+                        if let fraction = row.status.fraction {
+                            ProgressBar(fraction: fraction, track: Color.lobbySurfaceRaised(scheme), fill: Color.lobbyAccent(scheme))
+                        }
+                        if row.isPlayable {
+                            if case .inProgress(let fraction?) = watch {
+                                ProgressBar(fraction: fraction, track: Color.lobbySurfaceRaised(scheme), fill: Color.lobbyAccent(scheme))
+                            }
+                            if let label = watchLabel(watch, progress: progress, item: item) {
+                                Text(label)
+                                    .font(.footnote)
+                                    .foregroundStyle(.lobbySecondary)
+                            }
+                        }
+                        if let detail = row.status.detail {
+                            Text(detail)
+                                .font(.footnote)
+                                .foregroundStyle(.lobbySecondary)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,7 +191,7 @@ private struct DownloadRow: View {
             .buttonStyle(.lobbyRow)
             .disabled(!row.isPlayable)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(row.accessibilityLabel)
+            .accessibilityLabel([row.accessibilityLabel, row.isPlayable ? watchLabel(watch, progress: progress, item: item) : nil].compactMap { $0 }.joined(separator: ", "))
             .accessibilityHint(row.isPlayable ? "Plays the copy on this device" : "")
             .accessibilityIdentifier("download.\(row.title)")
 
@@ -204,6 +229,16 @@ private struct DownloadRow: View {
                     Task { await app.perform(action, on: row.item) }
                 }
             }
+        }
+    }
+
+    private func watchLabel(_ watch: WatchState, progress: PlaybackProgress?, item: Item) -> String? {
+        switch watch {
+        case .watched: return "Watched"
+        case .unwatched: return nil
+        case .inProgress:
+            let remaining = progress.flatMap { MediaFormat.remaining(positionMs: $0.positionMs, durationMs: item.displayDurationMs ?? $0.durationMs) }
+            return ["Resume", remaining].compactMap { $0 }.joined(separator: " · ")
         }
     }
 
