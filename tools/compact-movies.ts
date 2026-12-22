@@ -16,7 +16,7 @@ const { values: options, positionals: titles } = parseArgs({
 const output = resolve(options.output ?? join(home, "offline-versions"));
 const edition = "Offline 720p";
 const maxBytes = 1_000_000_000;
-if (options.all ? titles.length > 0 : titles.length === 0)
+if (!options.all && titles.length === 0)
   throw new Error("Pass movie titles as Title|Year, or --all.");
 const dryRun = options["dry-run"];
 const { parseMediaPath, normalizeTitle } = (await import(
@@ -66,18 +66,24 @@ for (const row of rows) {
   grouped.set(row.itemId, files);
 }
 const movies = [...grouped.values()];
+const priority = titles.flatMap((argument) => {
+  const [title, year] = argument.split("|");
+  const matches = movies.filter(
+    (files) =>
+      files[0]?.title.toLowerCase() === title?.toLowerCase() && files[0]?.year === Number(year),
+  );
+  const match = matches[0];
+  if (matches.length !== 1 || !match) {
+    if (!options.all) throw new Error("Choose an unambiguous movie.");
+    console.log("One priority movie is no longer available.");
+    return [];
+  }
+  return [match];
+});
 const selected = options.all
-  ? movies.filter((files) => (files[0]?.bytes ?? 0) > 1_500_000_000)
-  : titles.map((argument) => {
-      const [title, year] = argument.split("|");
-      const matches = movies.filter(
-        (files) =>
-          files[0]?.title.toLowerCase() === title?.toLowerCase() && files[0]?.year === Number(year),
-      );
-      const match = matches[0];
-      if (matches.length !== 1 || !match) throw new Error("Choose an unambiguous movie.");
-      return match;
-    });
+  ? [...new Set([...priority, ...movies.filter((files) => (files[0]?.bytes ?? 0) > 1_500_000_000)])]
+  : [...new Set(priority)];
+console.log(`Priority: ${priority.length} movies.`);
 interface Probe {
   streams: {
     index: number;
