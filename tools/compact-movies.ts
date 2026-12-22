@@ -2,12 +2,13 @@
 // Generate linked download editions on the server, outside the original media folders.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, existsSync, statSync, statfsSync, renameSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-const home = join(process.env.HOME!, "lobby");
+const home = join(homedir(), "lobby");
 const { values: options, positionals: titles } = parseArgs({
   options: { all: { type: "boolean" }, output: { type: "string" }, "dry-run": { type: "boolean" } },
   allowPositionals: true,
@@ -18,14 +19,14 @@ const maxBytes = 1_000_000_000;
 if (options.all ? titles.length > 0 : titles.length === 0)
   throw new Error("Pass movie titles as Title|Year, or --all.");
 const dryRun = options["dry-run"];
-const { parseMediaPath, normalizeTitle } = await import(
+const { parseMediaPath, normalizeTitle } = (await import(
   pathToFileURL(join(home, "app/src/library/parse.ts")).href
-);
+)) as typeof import("../apps/server/src/library/parse.ts");
 const db = new DatabaseSync(join(home, "data/lobby.db"), { readOnly: true });
 interface MovieAsset {
   path: string;
   root: string;
-  hint: string;
+  hint: Parameters<typeof parseMediaPath>[1];
   itemId: string;
   identity: string;
   title: string;
@@ -66,15 +67,16 @@ for (const row of rows) {
 }
 const movies = [...grouped.values()];
 const selected = options.all
-  ? movies.filter((files) => files[0]!.bytes > 1_500_000_000)
+  ? movies.filter((files) => (files[0]?.bytes ?? 0) > 1_500_000_000)
   : titles.map((argument) => {
       const [title, year] = argument.split("|");
       const matches = movies.filter(
         (files) =>
-          files[0]!.title.toLowerCase() === title?.toLowerCase() && files[0]!.year === Number(year),
+          files[0]?.title.toLowerCase() === title?.toLowerCase() && files[0]?.year === Number(year),
       );
-      if (matches.length !== 1) throw new Error("Choose an unambiguous movie.");
-      return matches[0]!;
+      const match = matches[0];
+      if (matches.length !== 1 || !match) throw new Error("Choose an unambiguous movie.");
+      return match;
     });
 interface Probe {
   streams: {
@@ -93,7 +95,7 @@ function probe(file: string): Probe {
     { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
   );
   if (result.status !== 0) throw new Error("Could not probe movie.");
-  return JSON.parse(result.stdout);
+  return JSON.parse(result.stdout) as Probe;
 }
 function valid(file: string, seconds: number): boolean {
   if (!existsSync(file) || statSync(file).size > maxBytes) return false;
