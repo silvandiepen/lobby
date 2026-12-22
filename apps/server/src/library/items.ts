@@ -345,7 +345,7 @@ export class ItemReader {
        cross join asset on asset.id = item_asset.asset_id
        cross join source on source.id = asset.source_id
        where asset.state = 'probed'
-       order by item_asset.role, item_asset.part, asset.rel_path`,
+       order by item_asset.role, case when item_asset.edition = 'Offline 720p' then 1 else 0 end, item_asset.part, asset.rel_path`,
       [list],
     );
     const assetList = JSON.stringify([...new Set(files.map((file) => file.asset_id))]);

@@ -935,6 +935,7 @@ interface Artwork {
 interface MediaFile {
   assetId: string;
   role: "main" | "trailer" | "extra";
+  /** Offline 720p marks a separate compact movie file linked to the same item. */
   edition: string | null;
   /** Part number of a film split over several files. */
   part: number | null;

@@ -93,6 +93,31 @@ import Testing
         #expect(action.request?.file.container == "mp4")
     }
 
+    @Test func compactDownloadsOfferBothCopiesAndKeepTheOriginalForStreaming() {
+        let original = Make.file(.direct, assetID: "original", sizeBytes: 12_000_000_000)
+        var compact = Make.file(.direct, assetID: "compact", sizeBytes: 850_000_000)
+        compact.edition = "Offline 720p"
+        // A catalogue from an older server may list the compact edition first.
+        let item = Make.movie("both", files: [compact, original])
+        let capabilities = Make.context.capabilities
+        #expect(PlayActionBuilder.downloadChoices(for: item, capabilities: capabilities).map(\.assetId)
+            == ["original", "compact"])
+        #expect(PlayActionBuilder.fileToDownload(for: item, capabilities: capabilities)?.assetId == "original")
+        #expect(PlayActionBuilder.fileToDownload(
+            for: item, capabilities: capabilities, preferredAssetID: "compact")?.assetId == "compact")
+        #expect(PlayActionBuilder.action(for: item, progress: nil, context: Make.context).request?.file.assetId
+            == "original")
+
+        compact.available = false
+        #expect(PlayActionBuilder.downloadChoices(for: Make.movie("both", files: [original, compact]),
+            capabilities: capabilities).isEmpty)
+        compact.available = true
+        var firstPart = original
+        firstPart.part = 1
+        #expect(PlayActionBuilder.downloadChoices(for: Make.movie("both", files: [firstPart, compact]),
+            capabilities: capabilities).isEmpty)
+    }
+
     @Test func anItemWithoutFilesSaysSo() {
         let action = PlayActionBuilder.action(for: Make.movie("none", files: []), progress: nil, context: Make.context)
         #expect(!action.isPlayable)

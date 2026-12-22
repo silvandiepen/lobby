@@ -6,15 +6,21 @@ import SwiftUI
 struct KidsVideoDownloadButton: View {
     let item: Item
     @Environment(AppModel.self) private var app
+    @State private var choosesQuality = false
 
     var body: some View {
-        if app.kidsDownloadableVideo(item.id) != nil {
+        if let current = app.kidsDownloadableVideo(item.id) {
+            let choices = app.downloadChoices(for: current)
             let status = app.downloadStatus(for: item.id)
             let action = status.actions.first { $0 != .remove }
             Group {
                 if let action {
                     Button {
-                        Task { await app.performKidsDownload(action, itemID: item.id) }
+                        if action == .download, choices.count > 1 {
+                            choosesQuality = true
+                        } else {
+                            Task { await app.performKidsDownload(action, itemID: item.id) }
+                        }
                     } label: {
                         badge(status)
                     }
@@ -23,6 +29,9 @@ struct KidsVideoDownloadButton: View {
                 } else {
                     badge(status)
                 }
+            }
+            .downloadQualityDialog(choices: choices, isPresented: $choosesQuality) { assetID in
+                Task { await app.performKidsDownload(.download, itemID: item.id, assetID: assetID) }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("kids.download.\(item.title)")

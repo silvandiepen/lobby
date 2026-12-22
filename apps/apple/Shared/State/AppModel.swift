@@ -2092,15 +2092,30 @@ final class AppModel {
         return kidsControl.allowsVideo(of: ids) ? item : nil
     }
 
-    func performKidsDownload(_ action: DownloadAction, itemID: String) async {
+    func performKidsDownload(_ action: DownloadAction, itemID: String, assetID: String? = nil) async {
         guard action != .remove, let item = kidsDownloadableVideo(itemID) else { return }
-        await perform(action, on: item)
+        if let assetID, action == .download {
+            await download(item, assetID: assetID)
+        } else {
+            await perform(action, on: item)
+        }
+    }
+
+    func downloadChoices(for item: Item) -> [MediaFile] {
+        PlayActionBuilder.downloadChoices(for: item, capabilities: environment.capabilities)
     }
 
     /// Keeps a film or episode on this device. Also what Update does for a copy that is out
     /// of date.
-    func download(_ item: Item) async {
-        guard let file = PlayActionBuilder.fileToDownload(for: item, capabilities: environment.capabilities) else { return }
+    func download(_ item: Item, assetID: String? = nil) async {
+        let file: MediaFile?
+        if let assetID {
+            file = downloadChoices(for: item).first { $0.assetId == assetID }
+        } else {
+            file = PlayActionBuilder.fileToDownload(
+                for: item, capabilities: environment.capabilities, preferredAssetID: downloads[item.id]?.assetID)
+        }
+        guard let file else { return }
         await environment.downloads.enqueue(
             item, file: file, show: item.kind == .episode ? wholeCatalogue.show(of: item) : nil,
             allowsCellular: downloadsUseMobileData)

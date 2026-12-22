@@ -386,6 +386,13 @@ describe("when something was added", () => {
     expect(api(renamed).addedAt).toBe(START + 2 * DAY);
   });
 
+  it("keeps a compact download edition linked after the original", () => {
+    const film = addFile("Zulu/Alpha (2001).mkv");
+    const compact = addFile("Alpha (2001) {edition-Offline 720p}.mp4");
+    expect(compact.id).toBe(film.id);
+    expect(api(film.id).files.map((file) => file.assetId)).toEqual([film.asset, compact.asset]);
+  });
+
   it("is when the newest episode came, for a series", () => {
     const one = addFile("Zoo/Season 1/Zoo S01E01.mkv", "series");
     const show = api(api(one.id).parentId ?? "").parentId ?? "";
