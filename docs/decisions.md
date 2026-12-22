@@ -878,7 +878,8 @@ systemd-run --user --unit=lobby-compact-movies --property=Nice=15 --property=CPU
 
 For a library-wide batch, register a separate movie root named Offline library on the media
 drive, outside the original library folders. Run `compact-movies.ts --all --output <folder>`
-to prepare one compact edition per movie whose largest original exceeds 1.5 GB. Add
+to prepare one compact edition per movie whose largest original exceeds 1.5 GB. Append
+`Title|Year` arguments to process specific movies first. Add
 `--dry-run` to validate the planned identities and count candidates without starting encodes.
 Existing compact editions and ambiguous or multipart movies are skipped. The batch checks
 the output filesystem and keeps at least 10 GB free. Failed movies are counted and the
