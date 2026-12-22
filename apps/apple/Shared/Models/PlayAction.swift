@@ -184,6 +184,14 @@ enum PlayActionBuilder {
         return [original] + compact
     }
 
+    /// A verified local copy can be replaced with an actually smaller compact edition.
+    static func smallerDownload(for record: DownloadRecord?, choices: [MediaFile]) -> MediaFile? {
+        guard let record, record.state == .verified, let local = record.local else { return nil }
+        return choices.filter {
+            $0.edition == "Offline 720p" && $0.assetId != record.assetID && $0.sizeBytes < local.sizeBytes
+        }.min { $0.sizeBytes < $1.sizeBytes }
+    }
+
     private static func downloadableFiles(for item: Item, capabilities: DeviceCapabilities) -> [MediaFile] {
         item.mainFiles.filter { file in
             switch PlaybackPlanner.decide(for: file, capabilities: capabilities) {

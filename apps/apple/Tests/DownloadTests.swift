@@ -18,6 +18,21 @@ import Testing
             isWaitingForNetwork: waiting)
     }
 
+    @Test func onlyALargerVerifiedCopyOffersOneTapReplacement() {
+        var compact = Make.file(.direct, assetID: "compact", sizeBytes: 900_000_000)
+        compact.edition = "Offline 720p"
+        var downloaded = record(.verified, local: true)
+        #expect(PlayActionBuilder.smallerDownload(for: downloaded, choices: [compact])?.assetId == "compact")
+        downloaded.assetID = "compact"
+        #expect(PlayActionBuilder.smallerDownload(for: downloaded, choices: [compact]) == nil)
+        downloaded.assetID = "a1"
+        downloaded.local?.sizeBytes = 800_000_000
+        #expect(PlayActionBuilder.smallerDownload(for: downloaded, choices: [compact]) == nil)
+        downloaded.state = .downloading
+        downloaded.local?.sizeBytes = 2_000_000_000
+        #expect(PlayActionBuilder.smallerDownload(for: downloaded, choices: [compact]) == nil)
+    }
+
     @Test func everyStateHasItsOwnWordsAndSymbol() {
         let states: [DownloadStatus] = [
             DownloadStatus(record: nil),
