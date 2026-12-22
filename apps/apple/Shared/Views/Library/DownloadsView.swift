@@ -156,17 +156,17 @@ private struct DownloadRow: View {
                     .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: AppTheme.Space.xs) {
                         Text(row.title)
-                            .font(.lobby(.headline))
+                            .font(.headline)
                             .foregroundStyle(.primary)
                             .multilineTextAlignment(.leading)
                         Label {
                             Text([row.caption, row.status.label, row.status.percentText, row.sizeText].compactMap { $0 }.joined(separator: " · "))
                         } icon: {
                             Image(systemName: row.status.symbol)
-                                .lobbySymbolChange(row.status.symbol)
+                                .contentTransition(.symbolEffect(.replace))
                                 .foregroundStyle(tint)
                         }
-                        .font(.lobby(.subheadline))
+                        .font(.subheadline)
                         .foregroundStyle(.lobbySecondary)
                         if let fraction = row.status.fraction {
                             ProgressBar(fraction: fraction, track: Color.lobbySurfaceRaised(scheme), fill: Color.lobbyAccent(scheme))
@@ -177,13 +177,13 @@ private struct DownloadRow: View {
                             }
                             if let label = watchLabel(watch, progress: progress, item: item) {
                                 Text(label)
-                                    .font(.lobby(.footnote))
+                                    .font(.footnote)
                                     .foregroundStyle(.lobbySecondary)
                             }
                         }
                         if let detail = row.status.detail {
                             Text(detail)
-                                .font(.lobby(.footnote))
+                                .font(.footnote)
                                 .foregroundStyle(.lobbySecondary)
                         }
                     }
