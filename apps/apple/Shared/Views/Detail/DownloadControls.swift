@@ -38,7 +38,7 @@ struct DownloadButton: View {
             .buttonStyle(QuietButtonStyle())
             .frame(maxWidth: 360)
             .accessibilityLabel(status.kind == .notDownloaded ? Self.title(status, item: item) : status.accessibilityText)
-            .accessibilityHint(Self.hint(status.actions.first))
+            .accessibilityHint(status.kind == .downloaded && app.downloadChoices(for: item).count > 1 ? "Choose download quality" : Self.hint(status.actions.first))
             .accessibilityIdentifier("detail.download")
             .contextMenu { menu(status) }
 
@@ -72,6 +72,9 @@ struct DownloadButton: View {
 
     @ViewBuilder
     private func menu(_ status: DownloadStatus) -> some View {
+        if status.kind == .downloaded, app.downloadChoices(for: item).count > 1 {
+            Button("Change Download Quality", systemImage: "arrow.down.circle") { choosesQuality = true }
+        }
         ForEach(status.actions, id: \.self) { action in
             Button(Self.name(action), systemImage: Self.symbol(action), role: action == .remove ? .destructive : nil) {
                 act(action, status: status)
@@ -255,8 +258,11 @@ struct DownloadCircle: View {
         .buttonStyle(.lobbyPill)
         .help(DownloadButton.title(status, item: item))
         .accessibilityLabel(status.kind == .notDownloaded ? DownloadButton.title(status, item: item) : status.accessibilityText)
-        .accessibilityHint(DownloadButton.hint(status.actions.first))
+        .accessibilityHint(status.kind == .downloaded && app.downloadChoices(for: item).count > 1 ? "Choose download quality" : DownloadButton.hint(status.actions.first))
         .contextMenu {
+            if status.kind == .downloaded, app.downloadChoices(for: item).count > 1 {
+                Button("Change Download Quality", systemImage: "arrow.down.circle") { choosesQuality = true }
+            }
             ForEach(status.actions, id: \.self) { action in
                 Button(DownloadButton.name(action), systemImage: DownloadButton.symbol(action), role: action == .remove ? .destructive : nil) {
                     act(action)
