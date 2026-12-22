@@ -131,9 +131,12 @@ private struct DownloadRow: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
+    @State private var choosesQuality = false
 
     var body: some View {
         let item = app.item(row.id) ?? row.item
+        let choices = app.downloadChoices(for: item)
+        let canSwitchQuality = row.status.kind == .downloaded && choices.count > 1
         let progress = app.progress[item.id]
         let artwork = item.artwork.still ?? item.artwork.poster ?? item.artwork.backdrop
             ?? app.wholeCatalogue.show(of: item)?.artwork.poster
@@ -153,17 +156,17 @@ private struct DownloadRow: View {
                     .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: AppTheme.Space.xs) {
                         Text(row.title)
-                            .font(.headline)
+                            .font(.lobby(.headline))
                             .foregroundStyle(.primary)
                             .multilineTextAlignment(.leading)
                         Label {
                             Text([row.caption, row.status.label, row.status.percentText, row.sizeText].compactMap { $0 }.joined(separator: " · "))
                         } icon: {
                             Image(systemName: row.status.symbol)
-                                .contentTransition(.symbolEffect(.replace))
+                                .lobbySymbolChange(row.status.symbol)
                                 .foregroundStyle(tint)
                         }
-                        .font(.subheadline)
+                        .font(.lobby(.subheadline))
                         .foregroundStyle(.lobbySecondary)
                         if let fraction = row.status.fraction {
                             ProgressBar(fraction: fraction, track: Color.lobbySurfaceRaised(scheme), fill: Color.lobbyAccent(scheme))
@@ -174,13 +177,13 @@ private struct DownloadRow: View {
                             }
                             if let label = watchLabel(watch, progress: progress, item: item) {
                                 Text(label)
-                                    .font(.footnote)
+                                    .font(.lobby(.footnote))
                                     .foregroundStyle(.lobbySecondary)
                             }
                         }
                         if let detail = row.status.detail {
                             Text(detail)
-                                .font(.footnote)
+                                .font(.lobby(.footnote))
                                 .foregroundStyle(.lobbySecondary)
                         }
                     }
@@ -207,6 +210,14 @@ private struct DownloadRow: View {
                 .buttonStyle(.lobbyIcon)
                 .accessibilityLabel(DownloadButton.name(action))
                 .accessibilityIdentifier("download.action.\(row.title)")
+            } else if canSwitchQuality {
+                Button { choosesQuality = true } label: {
+                    Image(systemName: "arrow.down.circle")
+                        .font(.title2)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.lobbyIcon)
+                .accessibilityLabel("Change Download Quality")
             } else if row.isPlayable {
                 Image(systemName: "play.circle")
                     .font(.title2)
@@ -221,6 +232,9 @@ private struct DownloadRow: View {
             }
         }
         .contextMenu {
+            if canSwitchQuality {
+                Button("Change Download Quality", systemImage: "arrow.down.circle") { choosesQuality = true }
+            }
             ForEach(row.status.actions, id: \.self) { action in
                 Button(
                     DownloadButton.name(action), systemImage: DownloadButton.symbol(action),
@@ -229,6 +243,9 @@ private struct DownloadRow: View {
                     Task { await app.perform(action, on: row.item) }
                 }
             }
+        }
+        .downloadQualityDialog(choices: choices, currentAssetID: app.downloads[row.id]?.assetID, isPresented: $choosesQuality) { assetID in
+            Task { await app.download(item, assetID: assetID) }
         }
     }
 
